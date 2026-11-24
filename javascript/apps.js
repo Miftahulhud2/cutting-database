@@ -395,11 +395,36 @@ function printA4() {
 		.map((x) => x.trim())
 		.filter(Boolean)
 	if (parts.length === 0) {
+<<<<<<< HEAD
 		parts = ['KRAH', 'DEPAN', 'SAMBUNG', 'KANTONG', 'TANGAN', 'MANSET', 'PADDING', 'KLEP']
 	}
 
 	const pages = Math.ceil(sets.length / 2)
 	if (!confirm('Akan mencetak ' + sets.length + ' set label (' + pages + ' lembar A4). Lanjut?')) {
+=======
+		parts = [
+			'KRAH',
+			'DEPAN',
+			'SAMBUNG',
+			'KANTONG',
+			'TANGAN',
+			'MANSET',
+			'PADDING',
+			'KLEP',
+		]
+	}
+
+	const pages = Math.ceil(sets.length / 2)
+	if (
+		!confirm(
+			'Akan mencetak ' +
+				sets.length +
+				' set label (' +
+				pages +
+				' lembar A4). Lanjut?',
+		)
+	) {
+>>>>>>> d909ee3 (Update aplikasi Cutting Database)
 		return
 	}
 
@@ -422,7 +447,15 @@ function printA4() {
 
 // Isi tabel dengan data contoh dari foto
 function loadExample() {
+<<<<<<< HEAD
 	if (!confirm('Isi tabel dengan data contoh dari foto? Data yang ada sekarang akan diganti.')) {
+=======
+	if (
+		!confirm(
+			'Isi tabel dengan data contoh dari foto? Data yang ada sekarang akan diganti.',
+		)
+	) {
+>>>>>>> d909ee3 (Update aplikasi Cutting Database)
 		return
 	}
 
