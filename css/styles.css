@@ -318,11 +318,11 @@ select {
 		print-color-adjust: exact;
 	}
 	.a4-page {
-		width: 200mm;
+		width: 100%;
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		column-gap: 5mm;
-		row-gap: 34px;
+		column-gap: 6mm;
+		row-gap: var(--a4-gap, 11mm);
 		align-content: start;
 		break-after: page;
 		page-break-after: always;
@@ -345,7 +345,6 @@ select {
 	}
 	.a4-title {
 		white-space: nowrap;
-		overflow: hidden;
 	}
 	.a4-grid {
 		display: grid;
@@ -357,21 +356,25 @@ select {
 		padding-top: 2px;
 	}
 	.a4-cell {
-		padding: 2mm 1mm;
-		border-left: 1px solid #666;
+		padding: 2.4mm 1mm;
+		border-top: 1px solid #000;
+		border-bottom: 1px solid #000;
+		border-left: 1px solid #000;
 		min-width: 0;
 		overflow: hidden;
 	}
-	.a4-cell.a4-first {
+	.a4-cell.a4-last {
+		border-right: 1px solid #000;
+	}
+	/* Tanpa kotak: hanya garis tegak pemisah antar kolom */
+	.a4-nobox .a4-cell {
+		border-top: none;
+		border-bottom: none;
+	}
+	.a4-nobox .a4-cell.a4-first {
 		border-left: none;
 	}
-	.a4-cell.a4-last {
-		border-right: 1px solid #666;
+	.a4-nobox .a4-cell.a4-last {
+		border-right: none;
 	}
-<<<<<<< HEAD
-	.no-print {
-        display: none !important;
-	}
-=======
->>>>>>> d909ee3 (Update aplikasi Cutting Database)
 }
