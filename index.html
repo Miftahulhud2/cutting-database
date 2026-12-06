@@ -94,6 +94,30 @@
 							<option value="row">Urutan: per baris</option>
 							<option value="size">Urutan: per ukuran</option>
 						</select>
+						<div style="display: flex; align-items: center; gap: 6px">
+							<label
+								for="rowGap"
+								style="margin: 0"
+								>Jarak antar label (mm)</label
+							><input
+								id="rowGap"
+								type="number"
+								min="0"
+								max="25"
+								step="1"
+								value="11"
+								style="width: 80px" />
+						</div>
+						<label
+							for="useBox"
+							style="margin: 0; display: flex; align-items: center; gap: 6px">
+							<input
+								id="useBox"
+								type="checkbox"
+								checked
+								style="width: auto" />
+							Pakai kotak pembatas
+						</label>
 						<button
 							class="outline"
 							onclick="loadExample()">
@@ -126,8 +150,4 @@
 			class="a4-sheet"></section>
 		<script src="javascript/apps.js"></script>
 	</body>
-<<<<<<< HEAD
 </html>
-=======
-</html>
->>>>>>> d909ee3 (Update aplikasi Cutting Database)
