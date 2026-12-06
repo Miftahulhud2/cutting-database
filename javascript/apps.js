@@ -395,41 +395,25 @@ function printA4() {
 		.map((x) => x.trim())
 		.filter(Boolean)
 	if (parts.length === 0) {
-<<<<<<< HEAD
 		parts = ['KRAH', 'DEPAN', 'SAMBUNG', 'KANTONG', 'TANGAN', 'MANSET', 'PADDING', 'KLEP']
 	}
 
 	const pages = Math.ceil(sets.length / 2)
 	if (!confirm('Akan mencetak ' + sets.length + ' set label (' + pages + ' lembar A4). Lanjut?')) {
-=======
-		parts = [
-			'KRAH',
-			'DEPAN',
-			'SAMBUNG',
-			'KANTONG',
-			'TANGAN',
-			'MANSET',
-			'PADDING',
-			'KLEP',
-		]
-	}
-
-	const pages = Math.ceil(sets.length / 2)
-	if (
-		!confirm(
-			'Akan mencetak ' +
-				sets.length +
-				' set label (' +
-				pages +
-				' lembar A4). Lanjut?',
-		)
-	) {
->>>>>>> d909ee3 (Update aplikasi Cutting Database)
 		return
 	}
 
 	const sheet = document.getElementById('a4Sheet')
 	sheet.innerHTML = ''
+
+	// Jarak antar label (mm), dibatasi agar semua bagian tetap muat 1 lembar
+	let gap = parseFloat(document.getElementById('rowGap').value)
+	if (isNaN(gap) || gap < 0) gap = 11
+	if (parts.length > 1) {
+		gap = Math.min(gap, (270 - parts.length * 19) / (parts.length - 1))
+	}
+	sheet.style.setProperty('--a4-gap', gap + 'mm')
+	sheet.classList.toggle('a4-nobox', !document.getElementById('useBox').checked)
 
 	for (let i = 0; i < sets.length; i += 2) {
 		const page = el('div', 'a4-page')
@@ -447,15 +431,7 @@ function printA4() {
 
 // Isi tabel dengan data contoh dari foto
 function loadExample() {
-<<<<<<< HEAD
 	if (!confirm('Isi tabel dengan data contoh dari foto? Data yang ada sekarang akan diganti.')) {
-=======
-	if (
-		!confirm(
-			'Isi tabel dengan data contoh dari foto? Data yang ada sekarang akan diganti.',
-		)
-	) {
->>>>>>> d909ee3 (Update aplikasi Cutting Database)
 		return
 	}
 
