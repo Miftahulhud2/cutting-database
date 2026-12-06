@@ -408,7 +408,7 @@ function printA4() {
 
 	// Jarak antar label (mm), dibatasi agar semua bagian tetap muat 1 lembar
 	let gap = parseFloat(document.getElementById('rowGap').value)
-	if (isNaN(gap) || gap < 0) gap = 11
+	if (isNaN(gap) || gap < 0) gap = 14
 	if (parts.length > 1) {
 		gap = Math.min(gap, (270 - parts.length * 19) / (parts.length - 1))
 	}
