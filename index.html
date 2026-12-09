@@ -62,6 +62,17 @@
 						<div
 							class="no-print"
 							style="display: flex; gap: 8px; flex-wrap: wrap">
+							<label
+								for="autoNo"
+								style="margin: 0; display: flex; align-items: center; gap: 6px">
+								<input
+									id="autoNo"
+									type="checkbox"
+									checked
+									onchange="toggleAuto()"
+									style="width: auto" />
+								Nomor otomatis (n+1)
+							</label>
 							<button
 								class="secondary"
 								onclick="addRow()">
@@ -82,8 +93,13 @@
 					</div>
 					<p class="help">
 						Setiap ukuran memiliki PCS/Jm dan RANGE sendiri (nomor awal–akhir).
-						Kolom Jm dan No di sebelah kiri tetap menjadi patokan umum.
-						Cetak Label A4: setiap nomor di tabel menjadi satu set label (semua bagian), 2 set per lembar A4. No. ROA menjadi judul label, Jm menjadi PCS, dan No Awal–No Akhir menjadi rentang di kolom kiri.
+						Kolom Jm dan No di sebelah kiri tetap menjadi patokan umum. Nomor
+						otomatis: cukup isi nomor di kiri atas, nomor lain mengikuti (n+1)
+						turun ke bawah lalu lanjut ke kolom ukuran berikutnya; hilangkan
+						centang untuk mengisi manual. Cetak Label A4: setiap nomor di tabel
+						menjadi satu set label (semua bagian), 2 set per lembar A4. No. ROA
+						menjadi judul label, Jm menjadi PCS, dan No Awal–No Akhir menjadi
+						rentang di kolom kiri.
 					</p>
 					<div class="actions no-print">
 						<button onclick="printPage()">▣ Cetak</button>
@@ -93,6 +109,7 @@
 							title="Urutan label saat dicetak">
 							<option value="row">Urutan: per baris</option>
 							<option value="size">Urutan: per ukuran</option>
+							<option value="pair">Urutan: 2 kolom kiri, ke bawah dulu</option>
 						</select>
 						<div style="display: flex; align-items: center; gap: 6px">
 							<label
@@ -105,7 +122,7 @@
 								min="0"
 								max="25"
 								step="1"
-								value="14"
+								value="11"
 								style="width: 80px" />
 						</div>
 						<label

@@ -181,6 +181,7 @@ function updateStatus() {
 
 	document.getElementById('status').textContent =
 		count + ' baris · ' + sizes.length + ' ukuran'
+	syncAuto()
 }
 
 // Reset angka tabel
@@ -196,6 +197,7 @@ function resetNumbers() {
 	document.querySelectorAll('#tableBody input.number-cell').forEach((input) => {
 		input.value = ''
 	})
+	syncAuto()
 }
 
 // Cetak
@@ -319,8 +321,8 @@ function el(tag, className, text) {
 	return node
 }
 
-// Kumpulkan semua set label dari tabel
-function buildSets(order) {
+// Kumpulkan semua set label dari tabel, dikelompokkan per lembar: [kiri, kanan]
+function buildPages(order) {
 	const get = (id) => document.getElementById(id).value.trim()
 	const base = { title: get('roa'), wo: get('wo'), babak: get('babak') }
 
@@ -335,25 +337,47 @@ function buildSets(order) {
 		}
 	})
 
-	const sets = []
-	const add = (row, i) => {
-		parseNumbers(row.cells[i]).forEach((no) => {
-			sets.push({
-				...base,
-				size: sizes[i],
-				no: no,
-				pcs: row.jm,
-				range: row.range,
+	const makeSet = (row, i, no) => ({
+		...base,
+		size: sizes[i],
+		no: no,
+		pcs: row.jm,
+		range: row.range,
+	})
+
+	// Semua set dari satu sel (satu sel bisa berisi beberapa nomor)
+	const cellSets = (row, i) =>
+		i < sizes.length ? parseNumbers(row.cells[i]).map((no) => makeSet(row, i, no)) : []
+
+	const pages = []
+
+	if (order === 'pair') {
+		// 2 kolom kiri: kiri = kolom pertama, kanan = kolom kedua.
+		// Turun ke bawah sampai habis, lalu ulangi untuk 2 kolom berikutnya.
+		for (let c = 0; c < sizes.length; c += 2) {
+			data.forEach((row) => {
+				const left = cellSets(row, c)
+				const right = cellSets(row, c + 1)
+				const n = Math.max(left.length, right.length)
+				for (let k = 0; k < n; k++) {
+					pages.push([left[k] || null, right[k] || null])
+				}
 			})
-		})
+		}
+		return pages
 	}
 
+	// Urutan berderet: set diisi kiri lalu kanan, 2 set per lembar
+	const flat = []
 	if (order === 'size') {
-		sizes.forEach((_, i) => data.forEach((row) => add(row, i)))
+		sizes.forEach((_, i) => data.forEach((row) => flat.push(...cellSets(row, i))))
 	} else {
-		data.forEach((row) => sizes.forEach((_, i) => add(row, i)))
+		data.forEach((row) => sizes.forEach((_, i) => flat.push(...cellSets(row, i))))
 	}
-	return sets
+	for (let i = 0; i < flat.length; i += 2) {
+		pages.push([flat[i], flat[i + 1] || null])
+	}
+	return pages
 }
 
 // Satu blok: nama bagian + judul + tabel WO/SIZE/BABAK/NO/PCS
@@ -383,8 +407,9 @@ function makeA4Block(part, set) {
 
 // Tombol Cetak Label A4
 function printA4() {
-	const sets = buildSets(document.getElementById('printOrder').value)
-	if (sets.length === 0) {
+	const pagesData = buildPages(document.getElementById('printOrder').value)
+	const total = pagesData.reduce((n, pair) => n + pair.filter(Boolean).length, 0)
+	if (total === 0) {
 		alert('Belum ada nomor di tabel untuk dicetak.')
 		return
 	}
@@ -398,8 +423,9 @@ function printA4() {
 		parts = ['KRAH', 'DEPAN', 'SAMBUNG', 'KANTONG', 'TANGAN', 'MANSET', 'PADDING', 'KLEP']
 	}
 
-	const pages = Math.ceil(sets.length / 2)
-	if (!confirm('Akan mencetak ' + sets.length + ' set label (' + pages + ' lembar A4). Lanjut?')) {
+	if (
+		!confirm('Akan mencetak ' + total + ' set label (' + pagesData.length + ' lembar A4). Lanjut?')
+	) {
 		return
 	}
 
@@ -408,22 +434,22 @@ function printA4() {
 
 	// Jarak antar label (mm), dibatasi agar semua bagian tetap muat 1 lembar
 	let gap = parseFloat(document.getElementById('rowGap').value)
-	if (isNaN(gap) || gap < 0) gap = 14
+	if (isNaN(gap) || gap < 0) gap = 11
 	if (parts.length > 1) {
 		gap = Math.min(gap, (270 - parts.length * 19) / (parts.length - 1))
 	}
 	sheet.style.setProperty('--a4-gap', gap + 'mm')
 	sheet.classList.toggle('a4-nobox', !document.getElementById('useBox').checked)
 
-	for (let i = 0; i < sets.length; i += 2) {
+	pagesData.forEach((pair) => {
 		const page = el('div', 'a4-page')
 		parts.forEach((part) => {
-			;[sets[i], sets[i + 1]].forEach((set) => {
+			pair.forEach((set) => {
 				page.append(set ? makeA4Block(part, set) : el('div'))
 			})
 		})
 		sheet.append(page)
-	}
+	})
 
 	document.body.classList.add('print-a4')
 	window.print()
@@ -468,6 +494,63 @@ function loadExample() {
 
 	updateStatus()
 }
+
+// ===== Nomor otomatis (n+1): isi kiri atas saja, sisanya mengikuti =====
+
+// Matriks sel nomor: grid[baris][ukuran]
+function numberGrid() {
+	return [...document.querySelectorAll('#tableBody tr')].map((tr) =>
+		[...tr.querySelectorAll('input')].slice(3, 3 + sizes.length),
+	)
+}
+
+// Urutan: turun ke bawah dulu (per kolom ukuran), lalu lanjut ke kolom berikutnya
+function syncAuto() {
+	const on = document.getElementById('autoNo').checked
+	const grid = numberGrid()
+	const rowCount = grid.length
+
+	if (on && rowCount > 0) {
+		const first = parseInt(grid[0][0].value, 10)
+		grid.forEach((row, r) => {
+			row.forEach((input, c) => {
+				if (r === 0 && c === 0) return
+				input.value = isNaN(first) ? '' : String(first + c * rowCount + r)
+			})
+		})
+	}
+
+	grid.forEach((row, r) => {
+		row.forEach((input, c) => {
+			const locked = on && !(r === 0 && c === 0)
+			input.readOnly = locked
+			input.classList.toggle('auto-filled', locked)
+		})
+	})
+}
+
+function toggleAuto() {
+	const box = document.getElementById('autoNo')
+	if (box.checked) {
+		const grid = numberGrid()
+		const hasOther = grid.some((row, r) =>
+			row.some((input, c) => !(r === 0 && c === 0) && input.value.trim() !== ''),
+		)
+		if (
+			hasOther &&
+			!confirm('Nomor selain kiri atas akan diganti urutan otomatis (n+1). Lanjut?')
+		) {
+			box.checked = false
+			return
+		}
+	}
+	syncAuto()
+}
+
+document.getElementById('tableBody').addEventListener('input', (e) => {
+	const grid = numberGrid()
+	if (grid.length && e.target === grid[0][0]) syncAuto()
+})
 
 // Inisialisasi tabel
 makeHeader()
