@@ -62,6 +62,22 @@
 						<div
 							class="no-print"
 							style="display: flex; gap: 8px; flex-wrap: wrap">
+							<button
+								id="undoBtn"
+								class="outline"
+								title="Undo (Ctrl+Z)"
+								onclick="undo()"
+								disabled>
+								↶ Undo
+							</button>
+							<button
+								id="redoBtn"
+								class="outline"
+								title="Redo (Ctrl+Y)"
+								onclick="redo()"
+								disabled>
+								↷ Redo
+							</button>
 							<label
 								for="autoNo"
 								style="margin: 0; display: flex; align-items: center; gap: 6px">
@@ -109,7 +125,11 @@
 							title="Urutan label saat dicetak">
 							<option value="row">Urutan: per baris</option>
 							<option value="size">Urutan: per ukuran</option>
-							<option value="pair">Urutan: 2 kolom kiri, ke bawah dulu</option>
+							<option
+								value="pair"
+								selected>
+								Urutan: 2 kolom kiri, ke bawah dulu
+							</option>
 						</select>
 						<div style="display: flex; align-items: center; gap: 6px">
 							<label
@@ -122,7 +142,7 @@
 								min="0"
 								max="25"
 								step="1"
-								value="11"
+								value="14"
 								style="width: 80px" />
 						</div>
 						<label
@@ -131,7 +151,6 @@
 							<input
 								id="useBox"
 								type="checkbox"
-								checked
 								style="width: auto" />
 							Pakai kotak pembatas
 						</label>

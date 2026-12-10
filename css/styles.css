@@ -281,7 +281,6 @@ button.small {
 	}
 }
 
-
 /* Pilihan urutan cetak */
 select {
 	border: 1px solid #cbd5e1;
@@ -312,7 +311,7 @@ select {
 		page: labelA4;
 		font-family: Arial, Helvetica, sans-serif;
 		font-size: 15px;
-		font-weight: normal;
+		font-weight: bold;
 		color: #000;
 		-webkit-print-color-adjust: exact;
 		print-color-adjust: exact;
@@ -322,7 +321,7 @@ select {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		column-gap: 6mm;
-		row-gap: var(--a4-gap, 11mm);
+		row-gap: var(--a4-gap, 14mm);
 		align-content: start;
 		break-after: page;
 		page-break-after: always;
@@ -383,4 +382,46 @@ select {
 input.auto-filled {
 	background: #f1f5f9;
 	color: #475569;
+}
+
+/* Penanda nomor baris (mengambang di kiri, tetap terlihat saat tabel digeser) */
+#tableBody {
+	counter-reset: rowno;
+}
+#tableBody tr {
+	counter-increment: rowno;
+}
+.row-no-head,
+.row-no {
+	position: sticky;
+	left: 0;
+	z-index: 2;
+	width: 46px;
+	min-width: 46px;
+	text-align: center;
+	background: #f8fafc;
+}
+.row-no::before {
+	content: counter(rowno);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 26px;
+	height: 26px;
+	padding: 0 6px;
+	border-radius: 999px;
+	background: #64748b;
+	color: #fff;
+	font-size: 12px;
+	font-weight: 700;
+	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+}
+/* baris yang sedang diisi diberi warna berbeda agar mudah dilacak */
+#tableBody tr:focus-within .row-no::before {
+	background: #2563eb;
+}
+
+button:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
 }

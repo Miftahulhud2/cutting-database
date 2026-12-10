@@ -26,7 +26,12 @@ function makeHeader() {
 	no.colSpan = 2
 	no.textContent = 'No Patokan'
 
-	top.append(fixed, no)
+	const numHead = document.createElement('th')
+	numHead.rowSpan = 2
+	numHead.className = 'no-print row-no-head'
+	numHead.textContent = '#'
+
+	top.append(numHead, fixed, no)
 
 	sizes.forEach((size, index) => {
 		const th = document.createElement('th')
@@ -80,6 +85,12 @@ function makeHeader() {
 function makeRow() {
 	const tr = document.createElement('tr')
 	tr.dataset.rowId = nextId++
+
+	// Penanda nomor baris (angka diisi otomatis lewat CSS counter)
+	const noTd = document.createElement('td')
+	noTd.className = 'no-print row-no'
+	noTd.title = 'Nomor baris'
+	tr.append(noTd)
 
 	// Jm dan No Patokan
 	tr.append(makeTd(inputCell('', 'Jm')))
@@ -182,6 +193,7 @@ function updateStatus() {
 	document.getElementById('status').textContent =
 		count + ' baris · ' + sizes.length + ' ukuran'
 	syncAuto()
+	pushHistory()
 }
 
 // Reset angka tabel
@@ -347,22 +359,34 @@ function buildPages(order) {
 
 	// Semua set dari satu sel (satu sel bisa berisi beberapa nomor)
 	const cellSets = (row, i) =>
-		i < sizes.length ? parseNumbers(row.cells[i]).map((no) => makeSet(row, i, no)) : []
+		i < sizes.length
+			? parseNumbers(row.cells[i]).map((no) => makeSet(row, i, no))
+			: []
 
 	const pages = []
 
 	if (order === 'pair') {
 		// 2 kolom kiri: kiri = kolom pertama, kanan = kolom kedua.
 		// Turun ke bawah sampai habis, lalu ulangi untuk 2 kolom berikutnya.
+		// Sisa yang tidak punya pasangan (kolom terakhir bila jumlah kolom ganjil,
+		// atau selisih nomor dalam satu sel) dikumpulkan lalu dipasangkan sendiri
+		// di akhir, sehingga hanya lembar paling akhir yang boleh berisi 1 set.
+		const rest = []
 		for (let c = 0; c < sizes.length; c += 2) {
+			if (c + 1 >= sizes.length) {
+				data.forEach((row) => rest.push(...cellSets(row, c)))
+				continue
+			}
 			data.forEach((row) => {
 				const left = cellSets(row, c)
 				const right = cellSets(row, c + 1)
-				const n = Math.max(left.length, right.length)
-				for (let k = 0; k < n; k++) {
-					pages.push([left[k] || null, right[k] || null])
-				}
+				const n = Math.min(left.length, right.length)
+				for (let k = 0; k < n; k++) pages.push([left[k], right[k]])
+				rest.push(...left.slice(n), ...right.slice(n))
 			})
+		}
+		for (let i = 0; i < rest.length; i += 2) {
+			pages.push([rest[i], rest[i + 1] || null])
 		}
 		return pages
 	}
@@ -370,9 +394,13 @@ function buildPages(order) {
 	// Urutan berderet: set diisi kiri lalu kanan, 2 set per lembar
 	const flat = []
 	if (order === 'size') {
-		sizes.forEach((_, i) => data.forEach((row) => flat.push(...cellSets(row, i))))
+		sizes.forEach((_, i) =>
+			data.forEach((row) => flat.push(...cellSets(row, i))),
+		)
 	} else {
-		data.forEach((row) => sizes.forEach((_, i) => flat.push(...cellSets(row, i))))
+		data.forEach((row) =>
+			sizes.forEach((_, i) => flat.push(...cellSets(row, i))),
+		)
 	}
 	for (let i = 0; i < flat.length; i += 2) {
 		pages.push([flat[i], flat[i + 1] || null])
@@ -408,7 +436,10 @@ function makeA4Block(part, set) {
 // Tombol Cetak Label A4
 function printA4() {
 	const pagesData = buildPages(document.getElementById('printOrder').value)
-	const total = pagesData.reduce((n, pair) => n + pair.filter(Boolean).length, 0)
+	const total = pagesData.reduce(
+		(n, pair) => n + pair.filter(Boolean).length,
+		0,
+	)
 	if (total === 0) {
 		alert('Belum ada nomor di tabel untuk dicetak.')
 		return
@@ -420,11 +451,26 @@ function printA4() {
 		.map((x) => x.trim())
 		.filter(Boolean)
 	if (parts.length === 0) {
-		parts = ['KRAH', 'DEPAN', 'SAMBUNG', 'KANTONG', 'TANGAN', 'MANSET', 'PADDING', 'KLEP']
+		parts = [
+			'KRAH',
+			'DEPAN',
+			'SAMBUNG',
+			'KANTONG',
+			'TANGAN',
+			'MANSET',
+			'PADDING',
+			'KLEP',
+		]
 	}
 
 	if (
-		!confirm('Akan mencetak ' + total + ' set label (' + pagesData.length + ' lembar A4). Lanjut?')
+		!confirm(
+			'Akan mencetak ' +
+				total +
+				' set label (' +
+				pagesData.length +
+				' lembar A4). Lanjut?',
+		)
 	) {
 		return
 	}
@@ -434,7 +480,7 @@ function printA4() {
 
 	// Jarak antar label (mm), dibatasi agar semua bagian tetap muat 1 lembar
 	let gap = parseFloat(document.getElementById('rowGap').value)
-	if (isNaN(gap) || gap < 0) gap = 11
+	if (isNaN(gap) || gap < 0) gap = 14
 	if (parts.length > 1) {
 		gap = Math.min(gap, (270 - parts.length * 19) / (parts.length - 1))
 	}
@@ -457,7 +503,11 @@ function printA4() {
 
 // Isi tabel dengan data contoh dari foto
 function loadExample() {
-	if (!confirm('Isi tabel dengan data contoh dari foto? Data yang ada sekarang akan diganti.')) {
+	if (
+		!confirm(
+			'Isi tabel dengan data contoh dari foto? Data yang ada sekarang akan diganti.',
+		)
+	) {
 		return
 	}
 
@@ -534,22 +584,150 @@ function toggleAuto() {
 	if (box.checked) {
 		const grid = numberGrid()
 		const hasOther = grid.some((row, r) =>
-			row.some((input, c) => !(r === 0 && c === 0) && input.value.trim() !== ''),
+			row.some(
+				(input, c) => !(r === 0 && c === 0) && input.value.trim() !== '',
+			),
 		)
 		if (
 			hasOther &&
-			!confirm('Nomor selain kiri atas akan diganti urutan otomatis (n+1). Lanjut?')
+			!confirm(
+				'Nomor selain kiri atas akan diganti urutan otomatis (n+1). Lanjut?',
+			)
 		) {
 			box.checked = false
 			return
 		}
 	}
 	syncAuto()
+	pushHistory()
 }
 
 document.getElementById('tableBody').addEventListener('input', (e) => {
 	const grid = numberGrid()
 	if (grid.length && e.target === grid[0][0]) syncAuto()
+})
+
+// ===== Undo / Redo =====
+
+let history = []
+let hIndex = -1
+let restoring = false
+let histTimer = null
+
+// Foto kondisi saat ini: identitas, bagian label, ukuran, dan seluruh isi tabel
+function getState() {
+	const get = (id) => document.getElementById(id).value
+	return {
+		roa: get('roa'),
+		babak: get('babak'),
+		wo: get('wo'),
+		parts: get('parts'),
+		auto: document.getElementById('autoNo').checked,
+		sizes: [...sizes],
+		rows: [...document.querySelectorAll('#tableBody tr')].map((tr) =>
+			[...tr.querySelectorAll('input')].map((input) => input.value),
+		),
+	}
+}
+
+function pushHistory() {
+	if (restoring) return
+	const snap = JSON.stringify(getState())
+	if (history[hIndex] === snap) return
+
+	history.splice(hIndex + 1)
+	history.push(snap)
+	if (history.length > 100) history.shift()
+	hIndex = history.length - 1
+	updateHistoryButtons()
+}
+
+function restoreState(json) {
+	const st = JSON.parse(json)
+	restoring = true
+	try {
+		document.getElementById('roa').value = st.roa
+		document.getElementById('babak').value = st.babak
+		document.getElementById('wo').value = st.wo
+		document.getElementById('parts').value = st.parts
+		document.getElementById('autoNo').checked = st.auto
+
+		sizes = [...st.sizes]
+		makeHeader()
+
+		const body = document.getElementById('tableBody')
+		body.innerHTML = ''
+		st.rows.forEach((values) => {
+			const tr = makeRow()
+			const inputs = [...tr.querySelectorAll('input')]
+			values.forEach((v, i) => {
+				if (inputs[i]) inputs[i].value = v
+			})
+			body.append(tr)
+		})
+		updateStatus()
+	} finally {
+		restoring = false
+	}
+	updateHistoryButtons()
+}
+
+// Simpan dulu ketikan yang masih menunggu sebelum undo/redo
+function flushHistory() {
+	if (histTimer) {
+		clearTimeout(histTimer)
+		histTimer = null
+		pushHistory()
+	}
+}
+
+function undo() {
+	flushHistory()
+	if (hIndex <= 0) return
+	hIndex--
+	restoreState(history[hIndex])
+}
+
+function redo() {
+	flushHistory()
+	if (hIndex >= history.length - 1) return
+	hIndex++
+	restoreState(history[hIndex])
+}
+
+function updateHistoryButtons() {
+	const u = document.getElementById('undoBtn')
+	const r = document.getElementById('redoBtn')
+	if (u) u.disabled = hIndex <= 0
+	if (r) r.disabled = hIndex >= history.length - 1
+}
+
+// Ketikan disimpan sebagai satu langkah setelah berhenti sebentar,
+// atau langsung saat kolom ditinggalkan (blur)
+document.addEventListener('input', () => {
+	clearTimeout(histTimer)
+	histTimer = setTimeout(() => {
+		histTimer = null
+		pushHistory()
+	}, 500)
+})
+document.addEventListener('change', () => {
+	clearTimeout(histTimer)
+	histTimer = null
+	pushHistory()
+})
+
+// Ctrl+Z = undo, Ctrl+Y atau Ctrl+Shift+Z = redo
+document.addEventListener('keydown', (e) => {
+	if (!(e.ctrlKey || e.metaKey)) return
+	const k = e.key.toLowerCase()
+	if (k === 'z' && !e.shiftKey) {
+		e.preventDefault()
+		undo()
+	} else if (k === 'y' || (k === 'z' && e.shiftKey)) {
+		e.preventDefault()
+		redo()
+	}
 })
 
 // Inisialisasi tabel
