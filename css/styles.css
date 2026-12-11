@@ -281,6 +281,7 @@ button.small {
 	}
 }
 
+
 /* Pilihan urutan cetak */
 select {
 	border: 1px solid #cbd5e1;
@@ -384,6 +385,7 @@ input.auto-filled {
 	color: #475569;
 }
 
+
 /* Penanda nomor baris (mengambang di kiri, tetap terlihat saat tabel digeser) */
 #tableBody {
 	counter-reset: rowno;
@@ -424,4 +426,37 @@ input.auto-filled {
 button:disabled {
 	opacity: 0.45;
 	cursor: not-allowed;
+}
+
+/* Kolom ROA per baris */
+.roa-col {
+	min-width: 170px;
+}
+input.roa-cell {
+	text-align: left;
+}
+
+/* Dialog C&T */
+dialog {
+	border: 0;
+	border-radius: 14px;
+	padding: 20px;
+	width: min(92vw, 380px);
+	box-shadow: 0 20px 50px rgba(15, 23, 42, 0.3);
+}
+dialog::backdrop {
+	background: rgba(15, 23, 42, 0.4);
+}
+dialog h3 {
+	margin: 0 0 6px;
+}
+dialog label {
+	display: block;
+	margin-top: 12px;
+}
+.dialog-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 9px;
+	margin-top: 18px;
 }

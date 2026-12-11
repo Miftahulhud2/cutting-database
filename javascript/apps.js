@@ -63,6 +63,13 @@ function makeHeader() {
 		top.append(th)
 	})
 
+	const roaHead = document.createElement('th')
+	roaHead.rowSpan = 2
+	roaHead.className = 'roa-col'
+	roaHead.textContent = 'ROA (opsional)'
+	roaHead.title = 'Kosongkan untuk memakai No. ROA di atas'
+	top.append(roaHead)
+
 	const action = document.createElement('th')
 	action.rowSpan = 2
 	action.className = 'no-print'
@@ -92,15 +99,31 @@ function makeRow() {
 	noTd.title = 'Nomor baris'
 	tr.append(noTd)
 
-	// Jm dan No Patokan
-	tr.append(makeTd(inputCell('', 'Jm')))
-	tr.append(makeTd(inputCell('', 'No awal')))
-	tr.append(makeTd(inputCell('', 'No akhir')))
+	// Jm otomatis dihitung dari No Awal dan No Akhir
+	const jmInput = inputCell('', 'Otomatis')
+	jmInput.classList.add('jm-cell')
+	jmInput.readOnly = true
+	jmInput.title = 'Otomatis: (No Akhir + 1) - No Awal'
+
+	const noAwalInput = inputCell('', 'No awal')
+	noAwalInput.classList.add('range-start')
+
+	const noAkhirInput = inputCell('', 'No akhir')
+	noAkhirInput.classList.add('range-end')
+
+	tr.append(makeTd(jmInput))
+	tr.append(makeTd(noAwalInput))
+	tr.append(makeTd(noAkhirInput))
 
 	// Satu kolom Nomor untuk setiap ukuran
 	sizes.forEach(() => {
 		tr.append(makeTd(inputCell('', 'Masukkan nomor')))
 	})
+
+	// ROA khusus baris ini (kosong = pakai No. ROA di atas)
+	const roaInput = inputCell('', 'Sama seperti atas')
+	roaInput.className = 'roa-cell'
+	tr.append(makeTd(roaInput))
 
 	// Tombol hapus baris
 	const td = document.createElement('td')
@@ -176,14 +199,48 @@ function rebuildTable() {
 		inputs[2].value = values[2] || ''
 
 		// Pertahankan nomor setiap ukuran
+		const oldSizeCount = values.length - 4
 		sizes.forEach((_, i) => {
-			inputs[3 + i].value = values[3 + i] || ''
+			inputs[3 + i].value = i < oldSizeCount ? values[3 + i] || '' : ''
 		})
+
+		// ROA khusus baris selalu input terakhir
+		inputs[inputs.length - 1].value = values[values.length - 1] || ''
 
 		body.append(tr)
 	})
 
 	updateStatus()
+}
+
+// Hitung Jumlah Patokan (Jm) dari rentang nomor pada setiap baris.
+// Rumus: (No Akhir + 1) - No Awal, atau sama dengan No Akhir - No Awal + 1.
+function syncJumlahPatokan() {
+	document.querySelectorAll('#tableBody tr').forEach((tr) => {
+		const jm = tr.querySelector('.jm-cell')
+		const noAwal = tr.querySelector('.range-start')
+		const noAkhir = tr.querySelector('.range-end')
+		if (!jm || !noAwal || !noAkhir) return
+
+		const awalText = noAwal.value.trim()
+		const akhirText = noAkhir.value.trim()
+		const awal = Number(awalText)
+		const akhir = Number(akhirText)
+
+		if (
+			awalText === '' ||
+			akhirText === '' ||
+			!Number.isSafeInteger(awal) ||
+			!Number.isSafeInteger(akhir) ||
+			awal < 0 ||
+			akhir < awal
+		) {
+			jm.value = ''
+			return
+		}
+
+		jm.value = String((akhir + 1) - awal)
+	})
 }
 
 // Update status tabel
@@ -192,6 +249,7 @@ function updateStatus() {
 
 	document.getElementById('status').textContent =
 		count + ' baris · ' + sizes.length + ' ukuran'
+	syncJumlahPatokan()
 	syncAuto()
 	pushHistory()
 }
@@ -239,84 +297,6 @@ function parseNumbers(text) {
 	return result
 }
 
-// Satu label, contoh: 1T atau 1C
-function makeLabel(no, suffix, info) {
-	const label = document.createElement('div')
-	label.className = 'label'
-
-	const big = document.createElement('div')
-	big.className = 'label-no'
-	big.textContent = no + suffix
-	label.append(big)
-
-	const fields = [
-		['ROA', info.roa],
-		['Babak', info.babak],
-		['WO', info.wo],
-		['Ukuran', info.size],
-		['Jm', info.jm],
-	]
-
-	fields.forEach(([name, value]) => {
-		if (!value) return
-		const line = document.createElement('div')
-		line.className = 'label-line'
-
-		const k = document.createElement('span')
-		k.textContent = name
-		const v = document.createElement('strong')
-		v.textContent = value
-
-		line.append(k, v)
-		label.append(line)
-	})
-
-	return label
-}
-
-// Tombol C&T: cetak label nomor T dan C berdampingan
-function ctAction() {
-	const sheet = document.getElementById('labelSheet')
-	sheet.innerHTML = ''
-
-	const get = (id) => document.getElementById(id).value.trim()
-	let total = 0
-
-	document.querySelectorAll('#tableBody tr').forEach((tr) => {
-		const inputs = [...tr.querySelectorAll('input')]
-		const jm = inputs[0].value.trim()
-
-		sizes.forEach((size, i) => {
-			const cell = inputs[3 + i]
-			if (!cell) return
-
-			parseNumbers(cell.value).forEach((no) => {
-				const info = {
-					roa: get('roa'),
-					babak: get('babak'),
-					wo: get('wo'),
-					size: size,
-					jm: jm,
-				}
-
-				const pair = document.createElement('div')
-				pair.className = 'label-pair'
-				pair.append(makeLabel(no, 'T', info), makeLabel(no, 'C', info))
-				sheet.append(pair)
-				total++
-			})
-		})
-	})
-
-	if (total === 0) {
-		alert('Belum ada nomor di tabel untuk dicetak.')
-		return
-	}
-
-	document.body.classList.add('print-labels')
-	window.print()
-}
-
 // Kembalikan tampilan normal setelah dialog cetak ditutup
 window.addEventListener('afterprint', () => {
 	document.body.classList.remove('print-labels')
@@ -343,6 +323,7 @@ function buildPages(order) {
 		const awal = inputs[1].value.trim()
 		const akhir = inputs[2].value.trim()
 		return {
+			roa: inputs[inputs.length - 1].value.trim(),
 			jm: inputs[0].value.trim(),
 			range: awal && akhir ? awal + '-' + akhir : awal || akhir,
 			cells: sizes.map((_, i) => (inputs[3 + i] ? inputs[3 + i].value : '')),
@@ -351,6 +332,7 @@ function buildPages(order) {
 
 	const makeSet = (row, i, no) => ({
 		...base,
+		title: row.roa || base.title,
 		size: sizes[i],
 		no: no,
 		pcs: row.jm,
@@ -359,9 +341,7 @@ function buildPages(order) {
 
 	// Semua set dari satu sel (satu sel bisa berisi beberapa nomor)
 	const cellSets = (row, i) =>
-		i < sizes.length
-			? parseNumbers(row.cells[i]).map((no) => makeSet(row, i, no))
-			: []
+		i < sizes.length ? parseNumbers(row.cells[i]).map((no) => makeSet(row, i, no)) : []
 
 	const pages = []
 
@@ -394,13 +374,9 @@ function buildPages(order) {
 	// Urutan berderet: set diisi kiri lalu kanan, 2 set per lembar
 	const flat = []
 	if (order === 'size') {
-		sizes.forEach((_, i) =>
-			data.forEach((row) => flat.push(...cellSets(row, i))),
-		)
+		sizes.forEach((_, i) => data.forEach((row) => flat.push(...cellSets(row, i))))
 	} else {
-		data.forEach((row) =>
-			sizes.forEach((_, i) => flat.push(...cellSets(row, i))),
-		)
+		data.forEach((row) => sizes.forEach((_, i) => flat.push(...cellSets(row, i))))
 	}
 	for (let i = 0; i < flat.length; i += 2) {
 		pages.push([flat[i], flat[i + 1] || null])
@@ -435,11 +411,12 @@ function makeA4Block(part, set) {
 
 // Tombol Cetak Label A4
 function printA4() {
-	const pagesData = buildPages(document.getElementById('printOrder').value)
-	const total = pagesData.reduce(
-		(n, pair) => n + pair.filter(Boolean).length,
-		0,
-	)
+	renderAndPrint(buildPages(document.getElementById('printOrder').value))
+}
+
+// Susun lembar A4 dari daftar [kiri, kanan] lalu cetak
+function renderAndPrint(pagesData) {
+	const total = pagesData.reduce((n, pair) => n + pair.filter(Boolean).length, 0)
 	if (total === 0) {
 		alert('Belum ada nomor di tabel untuk dicetak.')
 		return
@@ -451,26 +428,11 @@ function printA4() {
 		.map((x) => x.trim())
 		.filter(Boolean)
 	if (parts.length === 0) {
-		parts = [
-			'KRAH',
-			'DEPAN',
-			'SAMBUNG',
-			'KANTONG',
-			'TANGAN',
-			'MANSET',
-			'PADDING',
-			'KLEP',
-		]
+		parts = ['KRAH', 'DEPAN', 'SAMBUNG', 'KANTONG', 'TANGAN', 'MANSET', 'PADDING', 'KLEP']
 	}
 
 	if (
-		!confirm(
-			'Akan mencetak ' +
-				total +
-				' set label (' +
-				pagesData.length +
-				' lembar A4). Lanjut?',
-		)
+		!confirm('Akan mencetak ' + total + ' set label (' + pagesData.length + ' lembar A4). Lanjut?')
 	) {
 		return
 	}
@@ -501,13 +463,52 @@ function printA4() {
 	window.print()
 }
 
+// ===== C&T: label yang sama, dicetak berpasangan dengan akhiran berbeda =====
+// Contoh: babak 1 -> kiri "1T", kanan "1C" (akhiran ditanyakan dulu)
+
+let ctLast = { left: 'T', right: 'C' }
+try {
+	const saved = JSON.parse(localStorage.getItem('ctSuffix'))
+	if (saved && typeof saved.left === 'string' && typeof saved.right === 'string') {
+		ctLast = saved
+	}
+} catch (e) {}
+
+function ctAction() {
+	document.getElementById('ctLeft').value = ctLast.left
+	document.getElementById('ctRight').value = ctLast.right
+	document.getElementById('ctDialog').showModal()
+	document.getElementById('ctLeft').select()
+}
+
+function ctCancel() {
+	document.getElementById('ctDialog').close()
+}
+
+function ctConfirm() {
+	const left = document.getElementById('ctLeft').value.trim()
+	const right = document.getElementById('ctRight').value.trim()
+	ctLast = { left, right }
+	try {
+		localStorage.setItem('ctSuffix', JSON.stringify(ctLast))
+	} catch (e) {}
+	document.getElementById('ctDialog').close()
+
+	// Urutan nomor mengikuti pilihan urutan; tiap nomor menjadi satu lembar
+	const order = document.getElementById('printOrder').value
+	const sets = buildPages(order)
+		.flat()
+		.filter(Boolean)
+	const pagesData = sets.map((set) => [
+		{ ...set, babak: set.babak + left },
+		{ ...set, babak: set.babak + right },
+	])
+	renderAndPrint(pagesData)
+}
+
 // Isi tabel dengan data contoh dari foto
 function loadExample() {
-	if (
-		!confirm(
-			'Isi tabel dengan data contoh dari foto? Data yang ada sekarang akan diganti.',
-		)
-	) {
+	if (!confirm('Isi tabel dengan data contoh dari foto? Data yang ada sekarang akan diganti.')) {
 		return
 	}
 
@@ -584,15 +585,11 @@ function toggleAuto() {
 	if (box.checked) {
 		const grid = numberGrid()
 		const hasOther = grid.some((row, r) =>
-			row.some(
-				(input, c) => !(r === 0 && c === 0) && input.value.trim() !== '',
-			),
+			row.some((input, c) => !(r === 0 && c === 0) && input.value.trim() !== ''),
 		)
 		if (
 			hasOther &&
-			!confirm(
-				'Nomor selain kiri atas akan diganti urutan otomatis (n+1). Lanjut?',
-			)
+			!confirm('Nomor selain kiri atas akan diganti urutan otomatis (n+1). Lanjut?')
 		) {
 			box.checked = false
 			return
@@ -603,6 +600,16 @@ function toggleAuto() {
 }
 
 document.getElementById('tableBody').addEventListener('input', (e) => {
+	// Perbarui Jm setiap kali No Awal atau No Akhir berubah.
+	if (
+		e.target.classList.contains('range-start') ||
+		e.target.classList.contains('range-end')
+	) {
+		syncJumlahPatokan()
+		pushHistory()
+	}
+
+	// Nomor otomatis n+1 yang sudah tersedia tetap berjalan seperti biasa.
 	const grid = numberGrid()
 	if (grid.length && e.target === grid[0][0]) syncAuto()
 })

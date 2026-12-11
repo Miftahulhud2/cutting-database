@@ -109,13 +109,16 @@
 					</div>
 					<p class="help">
 						Setiap ukuran memiliki PCS/Jm dan RANGE sendiri (nomor awal–akhir).
-						Kolom Jm dan No di sebelah kiri tetap menjadi patokan umum. Nomor
-						otomatis: cukup isi nomor di kiri atas, nomor lain mengikuti (n+1)
-						turun ke bawah lalu lanjut ke kolom ukuran berikutnya; hilangkan
-						centang untuk mengisi manual. Cetak Label A4: setiap nomor di tabel
-						menjadi satu set label (semua bagian), 2 set per lembar A4. No. ROA
-						menjadi judul label, Jm menjadi PCS, dan No Awal–No Akhir menjadi
-						rentang di kolom kiri.
+						Kolom Jm dan No di sebelah kiri tetap menjadi patokan umum. Kolom
+						ROA (opsional) di kanan tabel dipakai bila ada baris dengan ROA
+						berbeda; kosong berarti memakai No. ROA di atas. Tombol C&amp;T
+						mencetak label A4 yang sama, tetapi tiap data berpasangan kiri-kanan
+						dengan akhiran Babak yang Anda tentukan. Nomor otomatis: cukup isi
+						nomor di kiri atas, nomor lain mengikuti (n+1) turun ke bawah lalu
+						lanjut ke kolom ukuran berikutnya; hilangkan centang untuk mengisi
+						manual. Cetak Label A4: setiap nomor di tabel menjadi satu set label
+						(semua bagian), 2 set per lembar A4. No. ROA menjadi judul label, Jm
+						menjadi PCS, dan No Awal–No Akhir menjadi rentang di kolom kiri.
 					</p>
 					<div class="actions no-print">
 						<button onclick="printPage()">▣ Cetak</button>
@@ -184,6 +187,39 @@
 		<section
 			id="a4Sheet"
 			class="a4-sheet"></section>
+		<dialog id="ctDialog">
+			<form
+				onsubmit="
+					event.preventDefault()
+					ctConfirm()
+				">
+				<h3>C&amp;T</h3>
+				<p class="help">
+					Setiap data dicetak dua kali: kiri dan kanan memakai data yang sama,
+					hanya akhiran Babak yang berbeda. Contoh Babak 1 menjadi 1T (kiri) dan
+					1C (kanan).
+				</p>
+				<label for="ctLeft">Akhiran label kiri</label>
+				<input
+					id="ctLeft"
+					maxlength="5"
+					placeholder="mis. T atau J" />
+				<label for="ctRight">Akhiran label kanan</label>
+				<input
+					id="ctRight"
+					maxlength="5"
+					placeholder="mis. C atau R" />
+				<div class="dialog-actions">
+					<button
+						type="button"
+						class="outline"
+						onclick="ctCancel()">
+						Batal
+					</button>
+					<button type="submit">Cetak</button>
+				</div>
+			</form>
+		</dialog>
 		<script src="javascript/apps.js"></script>
 	</body>
 </html>
