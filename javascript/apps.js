@@ -239,7 +239,7 @@ function syncJumlahPatokan() {
 			return
 		}
 
-		jm.value = String((akhir + 1) - awal)
+		jm.value = String(akhir + 1 - awal)
 	})
 }
 
@@ -341,7 +341,9 @@ function buildPages(order) {
 
 	// Semua set dari satu sel (satu sel bisa berisi beberapa nomor)
 	const cellSets = (row, i) =>
-		i < sizes.length ? parseNumbers(row.cells[i]).map((no) => makeSet(row, i, no)) : []
+		i < sizes.length
+			? parseNumbers(row.cells[i]).map((no) => makeSet(row, i, no))
+			: []
 
 	const pages = []
 
@@ -365,8 +367,13 @@ function buildPages(order) {
 				rest.push(...left.slice(n), ...right.slice(n))
 			})
 		}
-		for (let i = 0; i < rest.length; i += 2) {
-			pages.push([rest[i], rest[i + 1] || null])
+		// Sisa dibagi dua dulu: separuh pertama di kiri, separuh kedua di kanan,
+		const half = Math.floor(rest.length / 2)
+		for (let i = 0; i < half; i++) {
+			pages.push([rest[i], rest[half + i]])
+		}
+		if (rest.length % 2 === 1) {
+			pages.push([rest[rest.length - 1], null])
 		}
 		return pages
 	}
@@ -374,9 +381,13 @@ function buildPages(order) {
 	// Urutan berderet: set diisi kiri lalu kanan, 2 set per lembar
 	const flat = []
 	if (order === 'size') {
-		sizes.forEach((_, i) => data.forEach((row) => flat.push(...cellSets(row, i))))
+		sizes.forEach((_, i) =>
+			data.forEach((row) => flat.push(...cellSets(row, i))),
+		)
 	} else {
-		data.forEach((row) => sizes.forEach((_, i) => flat.push(...cellSets(row, i))))
+		data.forEach((row) =>
+			sizes.forEach((_, i) => flat.push(...cellSets(row, i))),
+		)
 	}
 	for (let i = 0; i < flat.length; i += 2) {
 		pages.push([flat[i], flat[i + 1] || null])
@@ -416,7 +427,10 @@ function printA4() {
 
 // Susun lembar A4 dari daftar [kiri, kanan] lalu cetak
 function renderAndPrint(pagesData) {
-	const total = pagesData.reduce((n, pair) => n + pair.filter(Boolean).length, 0)
+	const total = pagesData.reduce(
+		(n, pair) => n + pair.filter(Boolean).length,
+		0,
+	)
 	if (total === 0) {
 		alert('Belum ada nomor di tabel untuk dicetak.')
 		return
@@ -428,11 +442,26 @@ function renderAndPrint(pagesData) {
 		.map((x) => x.trim())
 		.filter(Boolean)
 	if (parts.length === 0) {
-		parts = ['KRAH', 'DEPAN', 'SAMBUNG', 'KANTONG', 'TANGAN', 'MANSET', 'PADDING', 'KLEP']
+		parts = [
+			'KRAH',
+			'DEPAN',
+			'SAMBUNG',
+			'KANTONG',
+			'TANGAN',
+			'MANSET',
+			'PADDING',
+			'KLEP',
+		]
 	}
 
 	if (
-		!confirm('Akan mencetak ' + total + ' set label (' + pagesData.length + ' lembar A4). Lanjut?')
+		!confirm(
+			'Akan mencetak ' +
+				total +
+				' set label (' +
+				pagesData.length +
+				' lembar A4). Lanjut?',
+		)
 	) {
 		return
 	}
@@ -469,7 +498,11 @@ function renderAndPrint(pagesData) {
 let ctLast = { left: 'T', right: 'C' }
 try {
 	const saved = JSON.parse(localStorage.getItem('ctSuffix'))
-	if (saved && typeof saved.left === 'string' && typeof saved.right === 'string') {
+	if (
+		saved &&
+		typeof saved.left === 'string' &&
+		typeof saved.right === 'string'
+	) {
 		ctLast = saved
 	}
 } catch (e) {}
@@ -496,9 +529,7 @@ function ctConfirm() {
 
 	// Urutan nomor mengikuti pilihan urutan; tiap nomor menjadi satu lembar
 	const order = document.getElementById('printOrder').value
-	const sets = buildPages(order)
-		.flat()
-		.filter(Boolean)
+	const sets = buildPages(order).flat().filter(Boolean)
 	const pagesData = sets.map((set) => [
 		{ ...set, babak: set.babak + left },
 		{ ...set, babak: set.babak + right },
@@ -508,7 +539,11 @@ function ctConfirm() {
 
 // Isi tabel dengan data contoh dari foto
 function loadExample() {
-	if (!confirm('Isi tabel dengan data contoh dari foto? Data yang ada sekarang akan diganti.')) {
+	if (
+		!confirm(
+			'Isi tabel dengan data contoh dari foto? Data yang ada sekarang akan diganti.',
+		)
+	) {
 		return
 	}
 
@@ -585,11 +620,15 @@ function toggleAuto() {
 	if (box.checked) {
 		const grid = numberGrid()
 		const hasOther = grid.some((row, r) =>
-			row.some((input, c) => !(r === 0 && c === 0) && input.value.trim() !== ''),
+			row.some(
+				(input, c) => !(r === 0 && c === 0) && input.value.trim() !== '',
+			),
 		)
 		if (
 			hasOther &&
-			!confirm('Nomor selain kiri atas akan diganti urutan otomatis (n+1). Lanjut?')
+			!confirm(
+				'Nomor selain kiri atas akan diganti urutan otomatis (n+1). Lanjut?',
+			)
 		) {
 			box.checked = false
 			return
