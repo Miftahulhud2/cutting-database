@@ -299,7 +299,7 @@ select {
 }
 @page labelA4 {
 	size: A4 portrait;
-	margin: 10mm 5mm;
+	margin: 10mm 4mm;
 }
 @media print {
 	body.print-a4 main {
@@ -321,7 +321,7 @@ select {
 		width: 100%;
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		column-gap: 6mm;
+		column-gap: 1cm;
 		row-gap: var(--a4-gap, 14mm);
 		align-content: start;
 		break-after: page;
