@@ -8,7 +8,10 @@
 		<link
 			rel="stylesheet"
 			href="css/styles.css" />
-			<link rel="icon" type="image/png" href="assets/png/gwen.png">
+		<link
+			rel="icon"
+			type="image/png"
+			href="assets/png/gwen.png" />
 		<title>PEMBUATAN STRUK</title>
 	</head>
 	<body>
@@ -40,7 +43,9 @@
 								id="wo"
 								placeholder="Masukkan nomor WO" />
 						</div>
-						<div style="grid-column: 1 / -1">
+						<div
+							class="no-print"
+							style="grid-column: 1 / -1">
 							<label for="parts">Bagian label (pisahkan dengan koma)</label
 							><input
 								id="parts"
@@ -110,16 +115,19 @@
 					</div>
 					<p class="help">
 						Setiap ukuran memiliki PCS/Jm dan RANGE sendiri (nomor awal–akhir).
-						Kolom Jm dan No di sebelah kiri tetap menjadi patokan umum. Kolom
-						ROA (opsional) di kanan tabel dipakai bila ada baris dengan ROA
-						berbeda; kosong berarti memakai No. ROA di atas. Tombol C&amp;T
-						mencetak label A4 yang sama, tetapi tiap data berpasangan kiri-kanan
-						dengan akhiran Babak yang Anda tentukan. Nomor otomatis: cukup isi
-						nomor di kiri atas, nomor lain mengikuti (n+1) turun ke bawah lalu
-						lanjut ke kolom ukuran berikutnya; hilangkan centang untuk mengisi
-						manual. Cetak Label A4: setiap nomor di tabel menjadi satu set label
-						(semua bagian), 2 set per lembar A4. No. ROA menjadi judul label, Jm
-						menjadi PCS, dan No Awal–No Akhir menjadi rentang di kolom kiri.
+						Kolom Jm dan No di sebelah kiri tetap menjadi patokan umum. Baris
+						dengan No Awal = 1 memulai rasio baru dan diberi warna sendiri
+						(nomor baris di kiri ikut berwarna) sampai ada No Awal = 1
+						berikutnya. Kolom ROA (opsional) di kanan tabel dipakai bila ada
+						baris dengan ROA berbeda; kosong berarti memakai No. ROA di atas.
+						Tombol C&amp;T mencetak label A4 yang sama, tetapi tiap data
+						berpasangan kiri-kanan dengan akhiran Babak yang Anda tentukan.
+						Nomor otomatis: cukup isi nomor di kiri atas, nomor lain mengikuti
+						(n+1) turun ke bawah lalu lanjut ke kolom ukuran berikutnya;
+						hilangkan centang untuk mengisi manual. Cetak Label A4: setiap nomor
+						di tabel menjadi satu set label (semua bagian), 2 set per lembar A4.
+						No. ROA menjadi judul label, Jm menjadi PCS, dan No Awal–No Akhir
+						menjadi rentang di kolom kiri.
 					</p>
 					<div class="actions no-print">
 						<button onclick="printPage()">▣ Cetak</button>
@@ -181,6 +189,83 @@
 					</div>
 				</section>
 			</div>
+			<section
+				class="panel"
+				id="manualPanel">
+				<div
+					style="
+						display: flex;
+
+						align-items: center;
+
+						justify-content: space-between;
+
+						gap: 12px;
+
+						flex-wrap: wrap;
+
+						margin-bottom: 14px;
+					">
+					<h2 style="margin: 0">Label Manual (opsional)</h2>
+
+					<button
+						class="secondary no-print"
+						onclick="addManualRow()">
+						＋ Tambah Lembar Manual
+					</button>
+				</div>
+
+				<div class="table-wrap">
+					<table id="manualTable">
+						<thead>
+							<tr>
+								<th
+									rowspan="2"
+									class="no-print mrow-no-head">
+									#
+								</th>
+								<th
+									colspan="5"
+									class="group-head">
+									Label Kiri
+								</th>
+								<th
+									colspan="5"
+									class="group-head side-start">
+									Label Kanan
+								</th>
+								<th
+									rowspan="2"
+									class="no-print">
+									Aksi
+								</th>
+							</tr>
+							<tr>
+								<th class="subhead">Jumlah Patokan</th>
+								<th class="subhead">No Awal</th>
+								<th class="subhead">No Akhir</th>
+								<th class="subhead">Size</th>
+								<th class="subhead">No</th>
+								<th class="subhead side-start">Jumlah Patokan</th>
+								<th class="subhead">No Awal</th>
+								<th class="subhead">No Akhir</th>
+								<th class="subhead">Size</th>
+								<th class="subhead">No</th>
+							</tr>
+						</thead>
+
+						<tbody id="manualBody"></tbody>
+					</table>
+				</div>
+
+				<p class="help">
+					Untuk data yang tidak bisa dibentuk dari tabel, misalnya sisa data
+					yang kiri dan kanannya berbeda semua. Isi No Awal, No Akhir, Size, dan
+					No; Jumlah Patokan terisi otomatis dan Range pada label diambil dari
+					No Awal-No Akhir. Setiap baris menjadi satu lembar A4 dan dicetak
+					setelah label dari tabel. Babak, ROA, dan WO mengikuti isian di atas.
+				</p>
+			</section>
 		</main>
 		<section
 			id="labelSheet"
@@ -220,6 +305,25 @@
 					<button type="submit">Cetak</button>
 				</div>
 			</form>
+		</dialog>
+		<dialog
+			id="previewDialog"
+			class="preview-dialog">
+			<h3>Periksa data sebelum mencetak</h3>
+			<div id="previewBody"></div>
+			<div class="dialog-actions">
+				<button
+					type="button"
+					class="outline"
+					onclick="previewCancel()">
+					Batal
+				</button>
+				<button
+					type="button"
+					onclick="previewConfirm()">
+					▣ Cetak
+				</button>
+			</div>
 		</dialog>
 		<script src="javascript/apps.js"></script>
 	</body>

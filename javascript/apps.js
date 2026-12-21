@@ -243,12 +243,43 @@ function syncJumlahPatokan() {
 	})
 }
 
-// Update status tabel
-function updateStatus() {
+// Tandai rasio: setiap baris dengan No Awal = 1 memulai rasio baru.
+// Baris sesudahnya ikut warna rasio tersebut sampai ada No Awal = 1 berikutnya.
+function markRatios() {
+	let group = 0
+	document.querySelectorAll('#tableBody tr').forEach((tr) => {
+		const awal = tr.querySelectorAll('input')[1]
+		const isStart = awal && /^\s*1\s*$/.test(awal.value)
+		if (isStart) group++
+		;[...tr.classList].forEach((c) => {
+			if (c.startsWith('ratio-g')) tr.classList.remove(c)
+		})
+		tr.classList.toggle('ratio-row', group > 0)
+		tr.classList.toggle('ratio-start', isStart)
+		if (group > 0) tr.classList.add('ratio-g' + ((group - 1) % 6))
+
+		const noTd = tr.querySelector('.row-no')
+		if (noTd) noTd.dataset.r = isStart ? 'Rasio ' + group : ''
+	})
+	return group
+}
+
+// Perbarui teks status dan warna rasio
+function refreshStatus() {
 	const count = document.querySelectorAll('#tableBody tr').length
+	const ratios = markRatios()
 
 	document.getElementById('status').textContent =
-		count + ' baris · ' + sizes.length + ' ukuran'
+		count +
+		' baris · ' +
+		sizes.length +
+		' ukuran' +
+		(ratios ? ' · ' + ratios + ' rasio' : '')
+}
+
+// Update status tabel
+function updateStatus() {
+	refreshStatus()
 	syncJumlahPatokan()
 	syncAuto()
 	pushHistory()
@@ -314,7 +345,7 @@ function el(tag, className, text) {
 }
 
 // Kumpulkan semua set label dari tabel, dikelompokkan per lembar: [kiri, kanan]
-function buildPages(order) {
+function buildTablePages(order) {
 	const get = (id) => document.getElementById(id).value.trim()
 	const base = { title: get('roa'), wo: get('wo'), babak: get('babak') }
 
@@ -393,6 +424,30 @@ function buildPages(order) {
 		pages.push([flat[i], flat[i + 1] || null])
 	}
 	return pages
+}
+
+// Label manual: tiap baris = 1 lembar (kiri | kanan); Babak, ROA, WO mengikuti isian atas
+function buildManualPages() {
+	const get = (id) => document.getElementById(id).value.trim()
+	const base = { title: get('roa'), wo: get('wo'), babak: get('babak') }
+	const pages = []
+
+	document.querySelectorAll('#manualBody tr').forEach((tr) => {
+		const v = [...tr.querySelectorAll('input')].map((i) => i.value.trim())
+		const side = (o) =>
+			v.slice(o, o + 4).some(Boolean)
+				? { ...base, range: v[o], size: v[o + 1], no: v[o + 2], pcs: v[o + 3] }
+				: null
+		const left = side(0)
+		const right = side(4)
+		if (left || right) pages.push([left, right])
+	})
+	return pages
+}
+
+// Semua lembar: dari tabel dulu, lalu label manual
+function buildPages(order) {
+	return [...buildTablePages(order), ...buildManualPages()]
 }
 
 // Satu blok: nama bagian + judul + tabel WO/SIZE/BABAK/NO/PCS
@@ -638,6 +693,8 @@ function toggleAuto() {
 	pushHistory()
 }
 
+document.getElementById('tableBody').addEventListener('input', refreshStatus)
+
 document.getElementById('tableBody').addEventListener('input', (e) => {
 	// Perbarui Jm setiap kali No Awal atau No Akhir berubah.
 	if (
@@ -652,6 +709,48 @@ document.getElementById('tableBody').addEventListener('input', (e) => {
 	const grid = numberGrid()
 	if (grid.length && e.target === grid[0][0]) syncAuto()
 })
+
+// ===== Label manual =====
+
+function makeManualRow(values = []) {
+	const tr = document.createElement('tr')
+
+	const noTd = document.createElement('td')
+	noTd.className = 'no-print mrow-no'
+	tr.append(noTd)
+
+	const placeholders = ['Range', 'Size', 'No', 'Pcs']
+	for (let side = 0; side < 2; side++) {
+		placeholders.forEach((ph, k) => {
+			const input = inputCell('', ph)
+			input.className = 'manual-cell'
+			input.value = values[side * 4 + k] || ''
+			const td = makeTd(input)
+			if (side === 1 && k === 0) td.className = 'side-start'
+			tr.append(td)
+		})
+	}
+
+	const td = document.createElement('td')
+	td.className = 'no-print'
+	const del = document.createElement('button')
+	del.className = 'small danger row-delete'
+	del.textContent = 'Hapus'
+	del.onclick = () => {
+		tr.remove()
+		pushHistory()
+	}
+	td.append(del)
+	tr.append(td)
+	return tr
+}
+
+function addManualRow() {
+	const tr = makeManualRow()
+	document.getElementById('manualBody').append(tr)
+	tr.querySelector('input').focus()
+	pushHistory()
+}
 
 // ===== Undo / Redo =====
 
@@ -671,6 +770,9 @@ function getState() {
 		auto: document.getElementById('autoNo').checked,
 		sizes: [...sizes],
 		rows: [...document.querySelectorAll('#tableBody tr')].map((tr) =>
+			[...tr.querySelectorAll('input')].map((input) => input.value),
+		),
+		manual: [...document.querySelectorAll('#manualBody tr')].map((tr) =>
 			[...tr.querySelectorAll('input')].map((input) => input.value),
 		),
 	}
@@ -711,6 +813,11 @@ function restoreState(json) {
 			})
 			body.append(tr)
 		})
+
+		const mbody = document.getElementById('manualBody')
+		mbody.innerHTML = ''
+		;(st.manual || []).forEach((values) => mbody.append(makeManualRow(values)))
+
 		updateStatus()
 	} finally {
 		restoring = false

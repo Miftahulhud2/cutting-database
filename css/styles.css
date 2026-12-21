@@ -18,7 +18,7 @@ body {
 	padding: 24px;
 }
 .container {
-	max-width: 1200px;
+	max-width: 1600px;
 	margin: auto;
 }
 header {
@@ -420,7 +420,7 @@ input.auto-filled {
 }
 /* baris yang sedang diisi diberi warna berbeda agar mudah dilacak */
 #tableBody tr:focus-within .row-no::before {
-	background: #2563eb;
+	box-shadow: 0 0 0 3px #fcd34d;
 }
 
 button:disabled {
@@ -459,4 +459,80 @@ dialog label {
 	justify-content: flex-end;
 	gap: 9px;
 	margin-top: 18px;
+}
+
+/* Ukuran kolom input: teks seperti 3/24cm tetap terbaca */
+td input.number-cell {
+	min-width: 84px;
+}
+td input.roa-cell {
+	min-width: 170px;
+}
+th.group-head input {
+	min-width: 100px;
+	padding: 9px 6px;
+}
+td input.manual-cell {
+	min-width: 84px;
+}
+
+/* Warna rasio (baris dengan No Awal = 1 memulai rasio baru) */
+.ratio-g0 { --rc: #2563eb; --rt: #eff6ff; }
+.ratio-g1 { --rc: #16a34a; --rt: #f0fdf4; }
+.ratio-g2 { --rc: #d97706; --rt: #fffbeb; }
+.ratio-g3 { --rc: #db2777; --rt: #fdf2f8; }
+.ratio-g4 { --rc: #7c3aed; --rt: #f5f3ff; }
+.ratio-g5 { --rc: #0891b2; --rt: #ecfeff; }
+#tableBody tr.ratio-row td {
+	background: var(--rt);
+}
+#tableBody tr.ratio-row .row-no {
+	box-shadow: inset 5px 0 0 var(--rc);
+}
+#tableBody tr.ratio-row .row-no::before {
+	background: var(--rc);
+}
+#tableBody tr.ratio-start td {
+	border-top: 3px solid var(--rc);
+}
+#tableBody tr.ratio-start .row-no::after {
+	content: attr(data-r);
+	display: block;
+	margin-top: 2px;
+	font-size: 10px;
+	font-weight: 700;
+	color: var(--rc);
+	white-space: nowrap;
+}
+
+/* Tabel label manual */
+#manualBody {
+	counter-reset: mrow;
+}
+#manualBody tr {
+	counter-increment: mrow;
+}
+.mrow-no-head,
+.mrow-no {
+	width: 46px;
+	min-width: 46px;
+	text-align: center;
+	background: #f8fafc;
+}
+.mrow-no::before {
+	content: counter(mrow);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 26px;
+	height: 26px;
+	padding: 0 6px;
+	border-radius: 999px;
+	background: #64748b;
+	color: #fff;
+	font-size: 12px;
+	font-weight: 700;
+}
+#manualTable .side-start {
+	border-left: 3px solid #cbd5e1;
 }
