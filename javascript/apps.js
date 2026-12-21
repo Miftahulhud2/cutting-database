@@ -131,7 +131,9 @@ function makeRow() {
 
 	const del = document.createElement('button')
 	del.className = 'small danger row-delete'
-	del.textContent = 'Hapus'
+	del.textContent = '×'
+	del.setAttribute('aria-label', 'Hapus baris manual')
+	del.title = 'Hapus baris'
 
 	del.onclick = () => {
 		tr.remove()
@@ -222,24 +224,7 @@ function syncJumlahPatokan() {
 		const noAkhir = tr.querySelector('.range-end')
 		if (!jm || !noAwal || !noAkhir) return
 
-		const awalText = noAwal.value.trim()
-		const akhirText = noAkhir.value.trim()
-		const awal = Number(awalText)
-		const akhir = Number(akhirText)
-
-		if (
-			awalText === '' ||
-			akhirText === '' ||
-			!Number.isSafeInteger(awal) ||
-			!Number.isSafeInteger(akhir) ||
-			awal < 0 ||
-			akhir < awal
-		) {
-			jm.value = ''
-			return
-		}
-
-		jm.value = String(akhir + 1 - awal)
+		jm.value = calculateJumlahPatokan(noAwal.value, noAkhir.value)
 	})
 }
 
@@ -251,6 +236,7 @@ function markRatios() {
 		const awal = tr.querySelectorAll('input')[1]
 		const isStart = awal && /^\s*1\s*$/.test(awal.value)
 		if (isStart) group++
+
 		;[...tr.classList].forEach((c) => {
 			if (c.startsWith('ratio-g')) tr.classList.remove(c)
 		})
@@ -281,6 +267,7 @@ function refreshStatus() {
 function updateStatus() {
 	refreshStatus()
 	syncJumlahPatokan()
+	syncManualJumlahPatokan()
 	syncAuto()
 	pushHistory()
 }
@@ -433,13 +420,32 @@ function buildManualPages() {
 	const pages = []
 
 	document.querySelectorAll('#manualBody tr').forEach((tr) => {
-		const v = [...tr.querySelectorAll('input')].map((i) => i.value.trim())
-		const side = (o) =>
-			v.slice(o, o + 4).some(Boolean)
-				? { ...base, range: v[o], size: v[o + 1], no: v[o + 2], pcs: v[o + 3] }
+		const side = (name) => {
+			const value = (field) =>
+				tr.querySelector(
+					`.manual-${field}[data-side="${name}"]`,
+				)?.value.trim() || ''
+
+			const jm = value('jm')
+			const awal = value('start')
+			const akhir = value('end')
+			const size = value('size')
+			const no = value('no')
+			const hasData = [awal, akhir, size, no].some(Boolean)
+
+			return hasData
+				? {
+						...base,
+						range: awal && akhir ? awal + '-' + akhir : awal || akhir,
+						size,
+						no,
+						pcs: jm,
+					}
 				: null
-		const left = side(0)
-		const right = side(4)
+		}
+
+		const left = side('left')
+		const right = side('right')
 		if (left || right) pages.push([left, right])
 	})
 	return pages
@@ -710,6 +716,16 @@ document.getElementById('tableBody').addEventListener('input', (e) => {
 	if (grid.length && e.target === grid[0][0]) syncAuto()
 })
 
+// Sinkronkan Jm Label Manual untuk sisi kiri dan kanan secara terpisah.
+document.getElementById('manualBody').addEventListener('input', (e) => {
+	if (
+		e.target.classList.contains('manual-start') ||
+		e.target.classList.contains('manual-end')
+	) {
+		syncManualJumlahPatokan(e.target.closest('tr'))
+	}
+})
+
 // ===== Label manual =====
 
 function makeManualRow(values = []) {
@@ -719,14 +735,31 @@ function makeManualRow(values = []) {
 	noTd.className = 'no-print mrow-no'
 	tr.append(noTd)
 
-	const placeholders = ['Range', 'Size', 'No', 'Pcs']
+	// Setiap sisi memiliki 5 kolom sesuai header:
+	// Jm (otomatis), No Awal, No Akhir, Size, dan No.
+	const fields = [
+		{ key: 'jm', placeholder: 'Otomatis', className: 'manual-jm', readOnly: true },
+		{ key: 'start', placeholder: 'No awal', className: 'manual-start' },
+		{ key: 'end', placeholder: 'No akhir', className: 'manual-end' },
+		{ key: 'size', placeholder: 'Size', className: 'manual-size' },
+		{ key: 'no', placeholder: 'No', className: 'manual-no' },
+	]
+
 	for (let side = 0; side < 2; side++) {
-		placeholders.forEach((ph, k) => {
-			const input = inputCell('', ph)
-			input.className = 'manual-cell'
-			input.value = values[side * 4 + k] || ''
+		fields.forEach((field, index) => {
+			const input = inputCell('', field.placeholder)
+			input.className = 'manual-cell ' + field.className
+			input.dataset.side = side === 0 ? 'left' : 'right'
+			input.dataset.field = field.key
+			input.readOnly = Boolean(field.readOnly)
+			if (field.readOnly) {
+				input.title = 'Otomatis: (No Akhir + 1) - No Awal'
+				input.tabIndex = -1
+			}
+			input.value = values[side * 5 + index] || ''
+
 			const td = makeTd(input)
-			if (side === 1 && k === 0) td.className = 'side-start'
+			if (side === 1 && index === 0) td.classList.add('side-start')
 			tr.append(td)
 		})
 	}
@@ -735,16 +768,66 @@ function makeManualRow(values = []) {
 	td.className = 'no-print'
 	const del = document.createElement('button')
 	del.className = 'small danger row-delete'
-	del.textContent = 'Hapus'
+	del.type = 'button'
+	del.textContent = '×'
+	del.setAttribute('aria-label', 'Hapus baris manual')
+	del.title = 'Hapus baris'
 	del.onclick = () => {
 		tr.remove()
 		pushHistory()
 	}
 	td.append(del)
 	tr.append(td)
+
+	syncManualJumlahPatokan(tr)
 	return tr
 }
 
+// Perhitungan yang sama untuk tabel utama dan Label Manual.
+function calculateJumlahPatokan(noAwal, noAkhir) {
+	const awalText = String(noAwal ?? '').trim()
+	const akhirText = String(noAkhir ?? '').trim()
+	if (awalText === '' || akhirText === '') return ''
+
+	const awal = Number(awalText)
+	const akhir = Number(akhirText)
+
+	if (
+		!Number.isSafeInteger(awal) ||
+		!Number.isSafeInteger(akhir) ||
+		awal < 0 ||
+		akhir < awal ||
+		akhir >= Number.MAX_SAFE_INTEGER
+	) {
+		return ''
+	}
+
+	return String((akhir + 1) - awal)
+}
+
+// Hitung Jm pada sisi kiri dan kanan di setiap baris manual.
+function syncManualJumlahPatokan(row = null) {
+	const rows = row
+		? [row]
+		: [...document.querySelectorAll('#manualBody tr')]
+
+	rows.forEach((tr) => {
+		;['left', 'right'].forEach((side) => {
+			const jm = tr.querySelector(
+				`.manual-jm[data-side="${side}"]`,
+			)
+			const awal = tr.querySelector(
+				`.manual-start[data-side="${side}"]`,
+			)
+			const akhir = tr.querySelector(
+				`.manual-end[data-side="${side}"]`,
+			)
+			if (jm && awal && akhir) {
+				jm.value = calculateJumlahPatokan(awal.value, akhir.value)
+			}
+		})
+	})
+}
 function addManualRow() {
 	const tr = makeManualRow()
 	document.getElementById('manualBody').append(tr)
@@ -819,6 +902,7 @@ function restoreState(json) {
 		;(st.manual || []).forEach((values) => mbody.append(makeManualRow(values)))
 
 		updateStatus()
+		syncManualJumlahPatokan()
 	} finally {
 		restoring = false
 	}

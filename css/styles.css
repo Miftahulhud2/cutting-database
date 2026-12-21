@@ -536,3 +536,145 @@ td input.manual-cell {
 #manualTable .side-start {
 	border-left: 3px solid #cbd5e1;
 }
+
+
+/* Label Manual: dua kelompok kolom dibuat identik dan simetris. */
+#manualTable {
+	width: 100%;
+	min-width: 980px;
+	table-layout: fixed;
+	border-collapse: separate;
+	border-spacing: 0;
+}
+#manualTable .manual-col-index { width: 3%; }
+#manualTable .manual-col-action { width: 5%; }
+#manualTable .manual-col-data { width: 9.2%; }
+#manualTable th,
+#manualTable td {
+	padding: 8px 5px;
+	overflow: hidden;
+}
+#manualTable th {
+	white-space: normal;
+	line-height: 1.25;
+}
+#manualTable td input.manual-cell {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+	min-height: 36px;
+	padding: 8px 5px;
+	font-size: 13px;
+	text-align: center;
+}
+#manualTable td input.manual-jm {
+	background: #f1f5f9;
+	color: #475569;
+	font-weight: 700;
+	cursor: default;
+}
+#manualTable td input.manual-cell:read-only {
+	border-color: #e2e8f0;
+}
+#manualTable .side-start {
+	border-left: 3px solid #94a3b8;
+}
+#manualTable .mrow-no {
+	position: sticky;
+	left: 0;
+	z-index: 2;
+}
+#manualTable thead th {
+	position: sticky;
+	top: 0;
+	z-index: 3;
+}
+#manualTable thead th.no-print {
+	z-index: 4;
+}
+
+/* Tampilan nomor baris (#) dan aksi dibuat lebih ringkas dan natural. */
+.row-no-head,
+.row-no,
+.mrow-no-head,
+.mrow-no {
+	width: 34px;
+	min-width: 34px;
+	max-width: 34px;
+	padding: 6px 3px;
+	text-align: center;
+	background: #f8fafc;
+	color: #64748b;
+	font-size: 12px;
+	font-weight: 500;
+}
+
+/* Nomor baris ditampilkan sebagai angka biasa, bukan badge besar. */
+.row-no::before,
+.mrow-no::before {
+	content: counter(rowno);
+	display: inline;
+	min-width: 0;
+	height: auto;
+	padding: 0;
+	border-radius: 0;
+	background: transparent;
+	color: #64748b;
+	font-size: 12px;
+	font-weight: 500;
+	box-shadow: none;
+}
+.mrow-no::before {
+	content: counter(mrow);
+}
+#tableBody tr:focus-within .row-no::before {
+	box-shadow: none;
+	color: #1d4ed8;
+	font-weight: 700;
+}
+#tableBody tr.ratio-row .row-no::before {
+	background: transparent;
+	color: var(--rc);
+	font-weight: 700;
+}
+
+/* Kolom # dan Aksi dibuat minimal agar ruang utama tetap untuk data. */
+#cuttingTable th:first-child,
+#cuttingTable td:first-child,
+#manualTable th:first-child,
+#manualTable td:first-child {
+	width: 34px;
+	min-width: 34px;
+	max-width: 34px;
+	padding: 4px 2px;
+}
+#cuttingTable th:last-child,
+#cuttingTable td:last-child,
+#manualTable th:last-child,
+#manualTable td:last-child {
+	width: 48px;
+	min-width: 48px;
+	max-width: 48px;
+	padding: 4px 2px;
+}
+button.row-delete {
+	min-width: 24px;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border-radius: 6px;
+	font-size: 17px;
+	line-height: 1;
+	font-weight: 500;
+	background: transparent;
+	color: #b45353;
+	border: 1px solid #eadada;
+	box-shadow: none;
+}
+button.row-delete:hover {
+	background: #fff1f2;
+	border-color: #e7bcbc;
+	filter: none;
+}
+
