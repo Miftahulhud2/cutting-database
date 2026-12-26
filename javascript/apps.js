@@ -123,7 +123,9 @@ function makeRow() {
 	// ROA khusus baris ini (kosong = pakai No. ROA di atas)
 	const roaInput = inputCell('', 'Sama seperti atas')
 	roaInput.className = 'roa-cell'
-	tr.append(makeTd(roaInput))
+	const roaTd = makeTd(roaInput)
+	roaTd.className = 'roa-td'
+	tr.append(roaTd)
 
 	// Tombol hapus baris
 	const td = document.createElement('td')
@@ -236,7 +238,6 @@ function markRatios() {
 		const awal = tr.querySelectorAll('input')[1]
 		const isStart = awal && /^\s*1\s*$/.test(awal.value)
 		if (isStart) group++
-
 		;[...tr.classList].forEach((c) => {
 			if (c.startsWith('ratio-g')) tr.classList.remove(c)
 		})
@@ -315,10 +316,23 @@ function parseNumbers(text) {
 	return result
 }
 
+// Sebelum cetak biasa: sembunyikan kolom ROA dan panel manual bila kosong
+window.addEventListener('beforeprint', () => {
+	const hasRoa = [...document.querySelectorAll('#tableBody .roa-cell')].some(
+		(i) => i.value.trim(),
+	)
+	const hasManual = [...document.querySelectorAll('#manualBody input')].some(
+		(i) => i.value.trim(),
+	)
+	document.body.classList.toggle('hide-roa-col', !hasRoa)
+	document.body.classList.toggle('hide-manual', !hasManual)
+})
+
 // Kembalikan tampilan normal setelah dialog cetak ditutup
 window.addEventListener('afterprint', () => {
 	document.body.classList.remove('print-labels')
 	document.body.classList.remove('print-a4')
+	document.body.classList.remove('hide-roa-col', 'hide-manual')
 })
 
 // ===== Cetak Label A4 (2 set per lembar, tiap set berisi semua bagian) =====
@@ -331,129 +345,150 @@ function el(tag, className, text) {
 	return node
 }
 
-// Kumpulkan semua set label dari tabel, dikelompokkan per lembar: [kiri, kanan]
-function buildTablePages(order) {
+// ===== Database label =====
+// Alurnya: (1) ambil data tabel utama, (2) ambil data label manual,
+// (3) gabungkan lalu urutkan berdasarkan No (jadi database), dan baru
+// (4) susun menjadi lembar [kiri, kanan] sesuai opsi urutan cetak.
+
+// (1) Data tabel utama: satu set per nomor di setiap sel ukuran
+function buildTablePages() {
 	const get = (id) => document.getElementById(id).value.trim()
 	const base = { title: get('roa'), wo: get('wo'), babak: get('babak') }
+	const sets = []
 
-	const data = [...document.querySelectorAll('#tableBody tr')].map((tr) => {
+	document.querySelectorAll('#tableBody tr').forEach((tr, rowIndex) => {
 		const inputs = [...tr.querySelectorAll('input')]
 		const awal = inputs[1].value.trim()
 		const akhir = inputs[2].value.trim()
-		return {
-			roa: inputs[inputs.length - 1].value.trim(),
-			jm: inputs[0].value.trim(),
-			range: awal && akhir ? awal + '-' + akhir : awal || akhir,
-			cells: sizes.map((_, i) => (inputs[3 + i] ? inputs[3 + i].value : '')),
-		}
-	})
+		const roa = inputs[inputs.length - 1].value.trim()
 
-	const makeSet = (row, i, no) => ({
-		...base,
-		title: row.roa || base.title,
-		size: sizes[i],
-		no: no,
-		pcs: row.jm,
-		range: row.range,
-	})
-
-	// Semua set dari satu sel (satu sel bisa berisi beberapa nomor)
-	const cellSets = (row, i) =>
-		i < sizes.length
-			? parseNumbers(row.cells[i]).map((no) => makeSet(row, i, no))
-			: []
-
-	const pages = []
-
-	if (order === 'pair') {
-		// 2 kolom kiri: kiri = kolom pertama, kanan = kolom kedua.
-		// Turun ke bawah sampai habis, lalu ulangi untuk 2 kolom berikutnya.
-		// Sisa yang tidak punya pasangan (kolom terakhir bila jumlah kolom ganjil,
-		// atau selisih nomor dalam satu sel) dikumpulkan lalu dipasangkan sendiri
-		// di akhir, sehingga hanya lembar paling akhir yang boleh berisi 1 set.
-		const rest = []
-		for (let c = 0; c < sizes.length; c += 2) {
-			if (c + 1 >= sizes.length) {
-				data.forEach((row) => rest.push(...cellSets(row, c)))
-				continue
-			}
-			data.forEach((row) => {
-				const left = cellSets(row, c)
-				const right = cellSets(row, c + 1)
-				const n = Math.min(left.length, right.length)
-				for (let k = 0; k < n; k++) pages.push([left[k], right[k]])
-				rest.push(...left.slice(n), ...right.slice(n))
+		sizes.forEach((size, col) => {
+			const cell = inputs[3 + col]
+			if (!cell) return
+			parseNumbers(cell.value).forEach((no) => {
+				sets.push({
+					...base,
+					title: roa || base.title,
+					size,
+					no,
+					pcs: inputs[0].value.trim(),
+					range: awal && akhir ? awal + '-' + akhir : awal || akhir,
+					source: 'table',
+					row: rowIndex,
+					col,
+				})
 			})
-		}
-		// Sisa dibagi dua dulu: separuh pertama di kiri, separuh kedua di kanan,
-		const half = Math.floor(rest.length / 2)
-		for (let i = 0; i < half; i++) {
-			pages.push([rest[i], rest[half + i]])
-		}
-		if (rest.length % 2 === 1) {
-			pages.push([rest[rest.length - 1], null])
-		}
-		return pages
-	}
-
-	// Urutan berderet: set diisi kiri lalu kanan, 2 set per lembar
-	const flat = []
-	if (order === 'size') {
-		sizes.forEach((_, i) =>
-			data.forEach((row) => flat.push(...cellSets(row, i))),
-		)
-	} else {
-		data.forEach((row) =>
-			sizes.forEach((_, i) => flat.push(...cellSets(row, i))),
-		)
-	}
-	for (let i = 0; i < flat.length; i += 2) {
-		pages.push([flat[i], flat[i + 1] || null])
-	}
-	return pages
+		})
+	})
+	return sets
 }
 
-// Label manual: tiap baris = 1 lembar (kiri | kanan); Babak, ROA, WO mengikuti isian atas
+// (2) Data label manual: kiri dan kanan masing-masing menjadi satu set.
+// Range = No Awal-No Akhir, Pcs = Jm; Babak, ROA, WO mengikuti isian atas.
 function buildManualPages() {
 	const get = (id) => document.getElementById(id).value.trim()
 	const base = { title: get('roa'), wo: get('wo'), babak: get('babak') }
-	const pages = []
+	const sets = []
 
-	document.querySelectorAll('#manualBody tr').forEach((tr) => {
-		const side = (name) => {
+	document.querySelectorAll('#manualBody tr').forEach((tr, rowIndex) => {
+		;['left', 'right'].forEach((name, sideIndex) => {
 			const value = (field) =>
-				tr.querySelector(
-					`.manual-${field}[data-side="${name}"]`,
-				)?.value.trim() || ''
+				tr
+					.querySelector(`.manual-${field}[data-side="${name}"]`)
+					?.value.trim() || ''
 
 			const jm = value('jm')
 			const awal = value('start')
 			const akhir = value('end')
 			const size = value('size')
 			const no = value('no')
-			const hasData = [awal, akhir, size, no].some(Boolean)
+			if (![awal, akhir, size, no].some(Boolean)) return
 
-			return hasData
-				? {
-						...base,
-						range: awal && akhir ? awal + '-' + akhir : awal || akhir,
-						size,
-						no,
-						pcs: jm,
-					}
-				: null
-		}
-
-		const left = side('left')
-		const right = side('right')
-		if (left || right) pages.push([left, right])
+			sets.push({
+				...base,
+				range: awal && akhir ? awal + '-' + akhir : awal || akhir,
+				size,
+				no,
+				pcs: jm,
+				source: 'manual',
+				row: rowIndex,
+				col: sideIndex,
+			})
+		})
 	})
-	return pages
+	return sets
 }
 
-// Semua lembar: dari tabel dulu, lalu label manual
+// Nomor untuk pengurutan; yang bukan angka diletakkan paling akhir
+function noSortKey(no) {
+	const n = parseFloat(String(no).replace(',', '.'))
+	return isNaN(n) ? Infinity : n
+}
+
+// (3) Gabungkan tabel + manual, urutkan berdasarkan No (stabil), lalu susun per opsi
 function buildPages(order) {
-	return [...buildTablePages(order), ...buildManualPages()]
+	const database = [...buildTablePages(), ...buildManualPages()]
+		.map((set, i) => ({ set, i }))
+		.sort((a, b) => {
+			const x = noSortKey(a.set.no)
+			const y = noSortKey(b.set.no)
+			return x === y ? a.i - b.i : x < y ? -1 : 1
+		})
+		.map((item, pos) => ({ ...item.set, pos }))
+
+	return arrangePages(database, order)
+}
+
+// (4) Susun database yang sudah terurut menjadi lembar [kiri, kanan]
+function arrangePages(db, order) {
+	// Berderet: kiri lalu kanan, 2 set per lembar
+	const pairs = (list) => {
+		const out = []
+		for (let i = 0; i < list.length; i += 2) {
+			out.push([list[i], list[i + 1] || null])
+		}
+		return out
+	}
+
+	// Per baris tabel: baris 1 (semua ukuran), baris 2, ... lalu label manual
+	if (order === 'row') {
+		const key = (s) => (s.source === 'table' ? [0, s.row, s.col] : [1, 0, 0])
+		return pairs(
+			[...db].sort((a, b) => {
+				const ka = key(a)
+				const kb = key(b)
+				for (let k = 0; k < 3; k++) {
+					if (ka[k] !== kb[k]) return ka[k] - kb[k]
+				}
+				return a.pos - b.pos
+			}),
+		)
+	}
+
+	// 2 kolom kiri, ke bawah dulu: satu "kolom" = sebanyak baris tabel (H).
+	// Tiap 2H set: kiri = separuh pertama, kanan = separuh kedua, turun ke bawah.
+	// Sisa yang kurang dari 2H dibagi dua dulu (kiri separuh pertama, kanan
+	// separuh kedua); bila ganjil, hanya set terakhir yang tercetak sendirian.
+	if (order === 'pair') {
+		const perCol = {}
+		db.forEach((s) => {
+			if (s.source === 'table') perCol[s.col] = (perCol[s.col] || 0) + 1
+		})
+		const H = Math.max(0, ...Object.values(perCol))
+		if (!H) return pairs(db)
+
+		const pages = []
+		for (let start = 0; start < db.length; start += 2 * H) {
+			const chunk = db.slice(start, start + 2 * H)
+			const half = chunk.length === 2 * H ? H : Math.floor(chunk.length / 2)
+			for (let i = 0; i < half; i++) pages.push([chunk[i], chunk[half + i]])
+			if (chunk.length % 2 === 1) pages.push([chunk[chunk.length - 1], null])
+		}
+		return pages
+	}
+
+	// Berurutan nomor (1|2, 3|4, ...)
+	return pairs(db)
 }
 
 // Satu blok: nama bagian + judul + tabel WO/SIZE/BABAK/NO/PCS
@@ -486,8 +521,8 @@ function printA4() {
 	renderAndPrint(buildPages(document.getElementById('printOrder').value))
 }
 
-// Susun lembar A4 dari daftar [kiri, kanan] lalu cetak
-function renderAndPrint(pagesData) {
+// Siapkan cetak: tampilkan pratinjau data dulu, cetak setelah dikonfirmasi
+function renderAndPrint(pagesData, note = '') {
 	const total = pagesData.reduce(
 		(n, pair) => n + pair.filter(Boolean).length,
 		0,
@@ -496,7 +531,120 @@ function renderAndPrint(pagesData) {
 		alert('Belum ada nomor di tabel untuk dicetak.')
 		return
 	}
+	openPreview(pagesData, total, note, () => doPrintA4(pagesData))
+}
 
+// ===== Pratinjau data sebelum cetak =====
+
+let pendingPrint = null
+
+// Tabel sederhana: headers = array teks, rows = array of array
+function previewTable(headers, rows, startFlags = []) {
+	const table = el('table', 'preview-table')
+	const thead = el('thead')
+	const hr = el('tr')
+	headers.forEach((h) => hr.append(el('th', '', h)))
+	thead.append(hr)
+	const tbody = el('tbody')
+	rows.forEach((r, i) => {
+		const tr = el('tr', startFlags[i] ? 'preview-start' : '')
+		r.forEach((c) => tr.append(el('td', '', c)))
+		tbody.append(tr)
+	})
+	table.append(thead, tbody)
+	return table
+}
+
+function openPreview(pagesData, total, note, onConfirm) {
+	const body = document.getElementById('previewBody')
+	body.innerHTML = ''
+	const get = (id) => document.getElementById(id).value.trim() || '-'
+
+	// Identitas produksi
+	const ident = el('div', 'preview-ident')
+	;[
+		['No. ROA', get('roa')],
+		['Babak', get('babak')],
+		['Nomor WO', get('wo')],
+	].forEach(([k, v]) => {
+		const d = el('div')
+		d.append(el('span', 'k', k), el('strong', '', v))
+		ident.append(d)
+	})
+	body.append(ident)
+
+	if (note) body.append(el('p', 'preview-note', note))
+
+	// Tabel data (seperti hasil tombol Cetak)
+	const tableRows = [...document.querySelectorAll('#tableBody tr')]
+		.map((tr) => [...tr.querySelectorAll('input')].map((i) => i.value.trim()))
+		.filter((r) => r.some(Boolean))
+	if (tableRows.length) {
+		const hasRoa = tableRows.some((r) => r[r.length - 1])
+		const headers = ['Jumlah Patokan', 'No Awal', 'No Akhir', ...sizes]
+		if (hasRoa) headers.push('ROA')
+		const rows = tableRows.map((r) => (hasRoa ? r : r.slice(0, -1)))
+		const starts = tableRows.map((r) => r[1] === '1')
+		body.append(el('h4', '', 'Tabel Database Cutting'))
+		const wrap = el('div', 'preview-scroll')
+		wrap.append(previewTable(headers, rows, starts))
+		body.append(wrap)
+	}
+
+	// Label manual
+	const manualRows = [...document.querySelectorAll('#manualBody tr')]
+		.map((tr) => [...tr.querySelectorAll('input')].map((i) => i.value.trim()))
+		.filter((r) => r.some(Boolean))
+	if (manualRows.length) {
+		const headers = [
+			'Kiri: Jm',
+			'No Awal',
+			'No Akhir',
+			'Size',
+			'No',
+			'Kanan: Jm',
+			'No Awal',
+			'No Akhir',
+			'Size',
+			'No',
+		]
+		body.append(el('h4', '', 'Label Manual'))
+		const wrap = el('div', 'preview-scroll')
+		wrap.append(previewTable(headers, manualRows))
+		body.append(wrap)
+	}
+
+	const order = document.getElementById('printOrder')
+	body.append(
+		el(
+			'p',
+			'preview-summary',
+			total +
+				' set label · ' +
+				pagesData.length +
+				' lembar A4 · ' +
+				order.options[order.selectedIndex].text,
+		),
+	)
+
+	pendingPrint = onConfirm
+	document.getElementById('previewDialog').showModal()
+}
+
+function previewCancel() {
+	pendingPrint = null
+	document.getElementById('previewDialog').close()
+}
+
+function previewConfirm() {
+	const fn = pendingPrint
+	pendingPrint = null
+	document.getElementById('previewDialog').close()
+	if (fn) fn()
+}
+
+// Susun lembar A4 dari daftar [kiri, kanan] lalu cetak
+function doPrintA4(pagesData) {
 	let parts = document
 		.getElementById('parts')
 		.value.split(',')
@@ -513,18 +661,6 @@ function renderAndPrint(pagesData) {
 			'PADDING',
 			'KLEP',
 		]
-	}
-
-	if (
-		!confirm(
-			'Akan mencetak ' +
-				total +
-				' set label (' +
-				pagesData.length +
-				' lembar A4). Lanjut?',
-		)
-	) {
-		return
 	}
 
 	const sheet = document.getElementById('a4Sheet')
@@ -595,7 +731,14 @@ function ctConfirm() {
 		{ ...set, babak: set.babak + left },
 		{ ...set, babak: set.babak + right },
 	])
-	renderAndPrint(pagesData)
+	renderAndPrint(
+		pagesData,
+		'C&T: label kiri memakai Babak + "' +
+			left +
+			'", label kanan memakai Babak + "' +
+			right +
+			'".',
+	)
 }
 
 // Isi tabel dengan data contoh dari foto
@@ -738,7 +881,12 @@ function makeManualRow(values = []) {
 	// Setiap sisi memiliki 5 kolom sesuai header:
 	// Jm (otomatis), No Awal, No Akhir, Size, dan No.
 	const fields = [
-		{ key: 'jm', placeholder: 'Otomatis', className: 'manual-jm', readOnly: true },
+		{
+			key: 'jm',
+			placeholder: 'Otomatis',
+			className: 'manual-jm',
+			readOnly: true,
+		},
 		{ key: 'start', placeholder: 'No awal', className: 'manual-start' },
 		{ key: 'end', placeholder: 'No akhir', className: 'manual-end' },
 		{ key: 'size', placeholder: 'Size', className: 'manual-size' },
@@ -802,26 +950,18 @@ function calculateJumlahPatokan(noAwal, noAkhir) {
 		return ''
 	}
 
-	return String((akhir + 1) - awal)
+	return String(akhir + 1 - awal)
 }
 
 // Hitung Jm pada sisi kiri dan kanan di setiap baris manual.
 function syncManualJumlahPatokan(row = null) {
-	const rows = row
-		? [row]
-		: [...document.querySelectorAll('#manualBody tr')]
+	const rows = row ? [row] : [...document.querySelectorAll('#manualBody tr')]
 
 	rows.forEach((tr) => {
 		;['left', 'right'].forEach((side) => {
-			const jm = tr.querySelector(
-				`.manual-jm[data-side="${side}"]`,
-			)
-			const awal = tr.querySelector(
-				`.manual-start[data-side="${side}"]`,
-			)
-			const akhir = tr.querySelector(
-				`.manual-end[data-side="${side}"]`,
-			)
+			const jm = tr.querySelector(`.manual-jm[data-side="${side}"]`)
+			const awal = tr.querySelector(`.manual-start[data-side="${side}"]`)
+			const akhir = tr.querySelector(`.manual-end[data-side="${side}"]`)
 			if (jm && awal && akhir) {
 				jm.value = calculateJumlahPatokan(awal.value, akhir.value)
 			}

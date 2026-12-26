@@ -678,3 +678,111 @@ button.row-delete:hover {
 	filter: none;
 }
 
+
+/* Pratinjau sebelum cetak */
+dialog.preview-dialog {
+	width: min(96vw, 1000px);
+	max-height: 92vh;
+	overflow: auto;
+}
+.preview-ident {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+	margin: 12px 0;
+}
+.preview-ident div {
+	background: #f8fafc;
+	border: 1px solid #e2e8f0;
+	border-radius: 10px;
+	padding: 10px 12px;
+}
+.preview-ident .k {
+	display: block;
+	font-size: 12px;
+	color: #64748b;
+	margin-bottom: 2px;
+}
+.preview-note {
+	font-size: 13px;
+	color: #334155;
+	background: #eff6ff;
+	border: 1px solid #bfdbfe;
+	border-radius: 8px;
+	padding: 8px 10px;
+	margin: 0 0 12px;
+}
+.preview-dialog h4 {
+	margin: 14px 0 8px;
+	font-size: 14px;
+}
+.preview-scroll {
+	overflow: auto;
+	border: 1px solid #dbe2ea;
+	border-radius: 8px;
+}
+.preview-table {
+	min-width: 0;
+	width: 100%;
+	font-size: 13px;
+}
+.preview-table th,
+.preview-table td {
+	padding: 6px 8px;
+}
+.preview-table tr.preview-start td {
+	border-top: 2px solid #64748b;
+}
+.preview-summary {
+	font-size: 13px;
+	font-weight: 600;
+	color: #1e293b;
+	margin: 14px 0 0;
+}
+
+/* Hasil tombol Cetak: hanya data yang diinput */
+@media print {
+	.help,
+	.status {
+		display: none !important;
+	}
+	input::placeholder {
+		color: transparent;
+	}
+	body.hide-roa-col .roa-col,
+	body.hide-roa-col .roa-td {
+		display: none;
+	}
+	body.hide-manual #manualPanel {
+		display: none;
+	}
+	/* Tabel ikut lebar kertas, tidak terpotong */
+	.table-wrap {
+		overflow: visible;
+	}
+	table {
+		min-width: 0 !important;
+		width: 100%;
+	}
+	td input,
+	th input {
+		min-width: 0 !important;
+		padding: 4px 2px;
+		font-size: 11px;
+	}
+	.mrow-no-head,
+	.mrow-no {
+		display: none !important;
+	}
+	#manualTable {
+		table-layout: fixed;
+	}
+	/* kolom # dan Aksi tidak dicetak, jadi lebarnya dilepas ke 10 kolom data */
+	#manualTable .manual-col-index,
+	#manualTable .manual-col-action {
+		display: none;
+	}
+	#manualTable .manual-col-data {
+		width: 10%;
+	}
+}
