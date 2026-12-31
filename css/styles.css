@@ -281,7 +281,6 @@ button.small {
 	}
 }
 
-
 /* Pilihan urutan cetak */
 select {
 	border: 1px solid #cbd5e1;
@@ -385,7 +384,6 @@ input.auto-filled {
 	color: #475569;
 }
 
-
 /* Penanda nomor baris (mengambang di kiri, tetap terlihat saat tabel digeser) */
 #tableBody {
 	counter-reset: rowno;
@@ -477,12 +475,30 @@ td input.manual-cell {
 }
 
 /* Warna rasio (baris dengan No Awal = 1 memulai rasio baru) */
-.ratio-g0 { --rc: #2563eb; --rt: #eff6ff; }
-.ratio-g1 { --rc: #16a34a; --rt: #f0fdf4; }
-.ratio-g2 { --rc: #d97706; --rt: #fffbeb; }
-.ratio-g3 { --rc: #db2777; --rt: #fdf2f8; }
-.ratio-g4 { --rc: #7c3aed; --rt: #f5f3ff; }
-.ratio-g5 { --rc: #0891b2; --rt: #ecfeff; }
+.ratio-g0 {
+	--rc: #2563eb;
+	--rt: #eff6ff;
+}
+.ratio-g1 {
+	--rc: #16a34a;
+	--rt: #f0fdf4;
+}
+.ratio-g2 {
+	--rc: #d97706;
+	--rt: #fffbeb;
+}
+.ratio-g3 {
+	--rc: #db2777;
+	--rt: #fdf2f8;
+}
+.ratio-g4 {
+	--rc: #7c3aed;
+	--rt: #f5f3ff;
+}
+.ratio-g5 {
+	--rc: #0891b2;
+	--rt: #ecfeff;
+}
 #tableBody tr.ratio-row td {
 	background: var(--rt);
 }
@@ -537,7 +553,6 @@ td input.manual-cell {
 	border-left: 3px solid #cbd5e1;
 }
 
-
 /* Label Manual: dua kelompok kolom dibuat identik dan simetris. */
 #manualTable {
 	width: 100%;
@@ -546,9 +561,15 @@ td input.manual-cell {
 	border-collapse: separate;
 	border-spacing: 0;
 }
-#manualTable .manual-col-index { width: 3%; }
-#manualTable .manual-col-action { width: 5%; }
-#manualTable .manual-col-data { width: 9.2%; }
+#manualTable .manual-col-index {
+	width: 3%;
+}
+#manualTable .manual-col-action {
+	width: 5%;
+}
+#manualTable .manual-col-data {
+	width: 9.2%;
+}
 #manualTable th,
 #manualTable td {
 	padding: 8px 5px;
@@ -678,7 +699,6 @@ button.row-delete:hover {
 	filter: none;
 }
 
-
 /* Pratinjau sebelum cetak */
 dialog.preview-dialog {
 	width: min(96vw, 1000px);
@@ -784,5 +804,164 @@ dialog.preview-dialog {
 	}
 	#manualTable .manual-col-data {
 		width: 10%;
+	}
+}
+
+/* Centang "mulai rasio" di nomor baris: muncul saat kursor di atas nomor */
+.row-no .ratio-toggle {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	width: 20px;
+	height: 20px;
+	min-width: 20px;
+	padding: 0;
+	border: 1.5px solid #94a3b8;
+	border-radius: 5px;
+	background: #fff;
+	color: transparent;
+	font-size: 13px;
+	line-height: 1;
+	font-weight: 700;
+	box-shadow: none;
+	filter: none;
+	cursor: pointer;
+	opacity: 0;
+}
+tr.ratio-start .row-no .ratio-toggle {
+	top: calc(50% - 7px);
+}
+.row-no:hover .ratio-toggle,
+.row-no .ratio-toggle:focus-visible {
+	opacity: 1;
+}
+.row-no:hover::before {
+	opacity: 0;
+}
+#tableBody tr[data-start='1'] .row-no .ratio-toggle {
+	background: var(--rc, #2563eb);
+	border-color: var(--rc, #2563eb);
+	color: #fff;
+}
+.row-no .ratio-toggle:disabled {
+	cursor: default;
+}
+body:not(.range-auto) .row-no .ratio-toggle {
+	display: none;
+}
+body:not(.range-auto) .row-no:hover::before {
+	opacity: 1;
+}
+
+/* Dokumen data: dipakai hasil tombol Cetak dan pratinjau sebelum cetak */
+.data-sheet {
+	display: none;
+}
+.ds-doc {
+	font-family: Arial, Helvetica, sans-serif;
+	color: #000;
+	-webkit-print-color-adjust: exact;
+	print-color-adjust: exact;
+}
+.ds-doc .ds-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 16px;
+	font-size: 15px;
+	font-weight: 700;
+	margin-bottom: 10px;
+}
+.ds-doc .ds-ratiobox {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.ds-doc .ds-ratio-title {
+	font-size: 13px;
+	font-weight: 700;
+}
+.ds-doc .ds-ratio {
+	border-collapse: collapse;
+	border-spacing: 0;
+	min-width: 0;
+	width: auto;
+	font-size: 15px;
+	font-weight: 700;
+}
+.ds-doc .ds-ratio td {
+	border: 0;
+	background: none;
+	box-shadow: none;
+	padding: 2px 10px;
+	text-align: center;
+}
+.ds-doc .ds-ratio tr:first-child td {
+	border-bottom: 2px solid #000;
+}
+.ds-doc .ds-ident {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 14px;
+	margin-bottom: 16px;
+}
+.ds-doc .ds-ident .k {
+	font-size: 11px;
+	color: #333;
+}
+.ds-doc .ds-ident .v {
+	font-size: 25px;
+	font-weight: 700;
+	line-height: 1.15;
+	word-break: break-word;
+}
+.ds-doc .ds-table {
+	width: 100%;
+	min-width: 0;
+	border-collapse: collapse;
+	border-spacing: 0;
+	border-radius: 0;
+	font-size: 13px;
+}
+.ds-doc .ds-table th,
+.ds-doc .ds-table td {
+	border: 1px solid #000;
+	padding: 4px 6px;
+	text-align: center;
+	background: none;
+	box-shadow: none;
+	font-weight: 400;
+}
+.ds-doc .ds-table th {
+	font-weight: 700;
+	background: #e5e5e5;
+}
+.ds-doc .ds-table td.ds-roa {
+	text-align: left;
+}
+.ds-doc .ds-table tr.ds-start td {
+	border-top: 2.5px solid #000;
+}
+.ds-doc .ds-table thead {
+	display: table-header-group;
+}
+.ds-doc .ds-table tr {
+	break-inside: avoid;
+}
+/* di pratinjau: tampil seperti lembar kertas */
+.ds-preview {
+	background: #fff;
+	border: 1px solid #cbd5e1;
+	border-radius: 8px;
+	padding: 16px;
+	overflow: auto;
+}
+@media print {
+	body.print-data main {
+		display: none;
+	}
+	body.print-data .data-sheet {
+		display: block;
 	}
 }

@@ -29,7 +29,6 @@
 							<label for="roa">No. ROA</label
 							><input
 								id="roa"
-								maxlength="34"
 								placeholder="Masukkan nomor ROA" />
 						</div>
 						<div>
@@ -86,6 +85,18 @@
 								↷ Redo
 							</button>
 							<label
+								for="autoRange"
+								title="Isi Jumlah Patokan saja; No Awal dan No Akhir terisi otomatis dari 1"
+								style="margin: 0; display: flex; align-items: center; gap: 6px">
+								<input
+									id="autoRange"
+									type="checkbox"
+									checked
+									onchange="toggleRange()"
+									style="width: auto" />
+								Range otomatis
+							</label>
+							<label
 								for="autoNo"
 								style="margin: 0; display: flex; align-items: center; gap: 6px">
 								<input
@@ -116,10 +127,14 @@
 					</div>
 					<p class="help">
 						Setiap ukuran memiliki PCS/Jm dan RANGE sendiri (nomor awal–akhir).
-						Kolom Jm dan No di sebelah kiri tetap menjadi patokan umum. Baris
-						dengan No Awal = 1 memulai rasio baru dan diberi warna sendiri
-						(nomor baris di kiri ikut berwarna) sampai ada No Awal = 1
-						berikutnya. Kolom ROA (opsional) di kanan tabel dipakai bila ada
+						Range otomatis: cukup isi Jumlah Patokan, No Awal dan No Akhir
+						terisi berurutan mulai dari 1. Arahkan kursor ke nomor baris lalu
+						klik kotak centang untuk menandai mulai rasio baru (No Awal = 1
+						lagi). Hilangkan centang Range otomatis bila ingin mengisi No Awal
+						dan No Akhir sendiri. Kolom Jm dan No di sebelah kiri tetap menjadi
+						patokan umum. Baris dengan No Awal = 1 memulai rasio baru dan diberi
+						warna sendiri (nomor baris di kiri ikut berwarna) sampai ada No Awal
+						= 1 berikutnya. Kolom ROA (opsional) di kanan tabel dipakai bila ada
 						baris dengan ROA berbeda; kosong berarti memakai No. ROA di atas.
 						Tombol C&amp;T mencetak label A4 yang sama, tetapi tiap data
 						berpasangan kiri-kanan dengan akhiran Babak yang Anda tentukan.
@@ -289,6 +304,9 @@
 		<section
 			id="a4Sheet"
 			class="a4-sheet"></section>
+		<section
+			id="dataSheet"
+			class="data-sheet ds-doc"></section>
 		<dialog id="ctDialog">
 			<form
 				onsubmit="

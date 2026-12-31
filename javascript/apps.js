@@ -97,6 +97,20 @@ function makeRow() {
 	const noTd = document.createElement('td')
 	noTd.className = 'no-print row-no'
 	noTd.title = 'Nomor baris'
+
+	// Centang "mulai rasio baru": muncul saat kursor di nomor baris.
+	// Bila aktif, No Awal baris ini = 1 (hanya berlaku pada Range otomatis).
+	const startToggle = document.createElement('button')
+	startToggle.type = 'button'
+	startToggle.className = 'ratio-toggle'
+	startToggle.textContent = '✓'
+	startToggle.title = 'Mulai rasio baru (No Awal = 1)'
+	startToggle.setAttribute('aria-label', 'Mulai rasio baru')
+	startToggle.onclick = () => {
+		tr.dataset.start = tr.dataset.start === '1' ? '' : '1'
+		updateStatus()
+	}
+	noTd.append(startToggle)
 	tr.append(noTd)
 
 	// Jm otomatis dihitung dari No Awal dan No Akhir
@@ -264,10 +278,78 @@ function refreshStatus() {
 		(ratios ? ' · ' + ratios + ' rasio' : '')
 }
 
+// ===== Range otomatis dari Jumlah Patokan =====
+// Rumus: baris pertama / baris bertanda "mulai rasio" -> No Awal = 1;
+// baris lain -> No Awal = No Akhir baris sebelumnya + 1.
+// No Akhir = No Awal + Jm - 1. Jadi cukup isi Jumlah Patokan.
+
+function isAutoRange() {
+	return document.getElementById('autoRange').checked
+}
+
+function syncRange() {
+	const auto = isAutoRange()
+	document.body.classList.toggle('range-auto', auto)
+
+	const rows = [...document.querySelectorAll('#tableBody tr')]
+	let next = 1
+
+	rows.forEach((tr, i) => {
+		const jm = tr.querySelector('.jm-cell')
+		const awal = tr.querySelector('.range-start')
+		const akhir = tr.querySelector('.range-end')
+		const toggle = tr.querySelector('.ratio-toggle')
+		if (!jm || !awal || !akhir) return
+
+		// Mode: Jm diisi (auto) atau Range diisi (manual, Jm dihitung)
+		jm.readOnly = auto ? false : true
+		awal.readOnly = auto
+		akhir.readOnly = auto
+		jm.classList.toggle('auto-filled', !auto)
+		awal.classList.toggle('auto-filled', auto)
+		akhir.classList.toggle('auto-filled', auto)
+		jm.placeholder = auto ? 'Jumlah' : 'Otomatis'
+		awal.placeholder = auto ? 'Otomatis' : 'No awal'
+		akhir.placeholder = auto ? 'Otomatis' : 'No akhir'
+		jm.title = auto
+			? 'Isi jumlah patokan'
+			: 'Otomatis: (No Akhir + 1) - No Awal'
+
+		if (i === 0) tr.dataset.start = '1'
+		if (toggle) {
+			toggle.disabled = i === 0
+			toggle.setAttribute(
+				'aria-pressed',
+				tr.dataset.start === '1' ? 'true' : 'false',
+			)
+		}
+
+		if (!auto) return
+
+		const start = tr.dataset.start === '1' ? 1 : next
+		const count = Number(jm.value.trim())
+		awal.value = String(start)
+		if (jm.value.trim() !== '' && Number.isSafeInteger(count) && count >= 1) {
+			akhir.value = String(start + count - 1)
+			next = start + count
+		} else {
+			akhir.value = ''
+			next = start
+		}
+	})
+
+	// Mode manual: Jm dihitung dari No Awal dan No Akhir
+	if (!auto) syncJumlahPatokan()
+}
+
+function toggleRange() {
+	updateStatus()
+}
+
 // Update status tabel
 function updateStatus() {
+	syncRange()
 	refreshStatus()
-	syncJumlahPatokan()
 	syncManualJumlahPatokan()
 	syncAuto()
 	pushHistory()
@@ -290,7 +372,198 @@ function resetNumbers() {
 }
 
 // Cetak
+// ===== Cetak data (tombol Cetak) =====
+// Satu tabel saja: tabel utama + label manual digabung. Urutan halaman:
+// tanggal & rasio -> No ROA, Babak, WO (besar) -> tabel.
+
+// Pilih kolom bernama sama yang paling cocok untuk nomor baru: utamakan kolom
+// yang nomor terakhirnya tepat sebelum nomor ini (mis. 39 -> 40), lalu kolom
+// dengan nomor terakhir terdekat di bawahnya, baru kolom kosong pertama.
+function pickSizeColumn(cols, rows, row, size, no) {
+	const target = parseFloat(String(no).replace(',', '.'))
+	let best = -1
+	let bestScore = Infinity
+	cols.forEach((c, ci) => {
+		if (c.name !== size || row.cells[ci]) return
+		let last = NaN
+		for (let k = rows.length - 1; k >= 0; k--) {
+			const v = parseFloat(rows[k].cells[ci])
+			if (!isNaN(v)) {
+				last = v
+				break
+			}
+		}
+		let score = 1e9 + ci // tidak ada angka / tidak bisa dibandingkan
+		if (!isNaN(last) && !isNaN(target)) {
+			score = last + 1 === target ? 0 : last < target ? target - last : 1e6 + ci
+		}
+		if (score < bestScore) {
+			bestScore = score
+			best = ci
+		}
+	})
+	return best
+}
+
+// Rasio per ukuran: tiap rangkaian baris yang diawali No Awal = 1 dihitung 1 rasio
+// untuk setiap ukuran yang memiliki nomor di rangkaian itu. Ukuran bernama sama
+// dijumlahkan (mis. dua kolom "2/M" -> "2/M 2").
+function buildRatioEntries(cols, rows, manualStarts) {
+	const groups = []
+	rows.forEach((r) => {
+		if (r.awal === '1' || groups.length === 0) groups.push([])
+		groups[groups.length - 1].push(r)
+	})
+
+	const counts = new Map()
+	const add = (name, n) => {
+		if (!name || n <= 0) return
+		counts.set(name, (counts.get(name) || 0) + n)
+	}
+	cols.forEach((c, ci) => {
+		let n = 0
+		groups.forEach((g) => {
+			if (g.some((r) => r.cells[ci])) n++
+		})
+		add(c.name, n)
+	})
+	manualStarts.forEach((name) => add(name, 1))
+
+	return [...counts]
+}
+
+// Dipakai oleh hasil cetak (#dataSheet) dan pratinjau sebelum cetak
+function buildDataSheet(sheet = document.getElementById('dataSheet')) {
+	const get = (id) => document.getElementById(id).value.trim()
+	sheet.innerHTML = ''
+
+	// --- Baris tabel utama ---
+	const cols = sizes.map((name) => ({ name: name.trim() }))
+	const rows = [...document.querySelectorAll('#tableBody tr')]
+		.map((tr) => {
+			const v = [...tr.querySelectorAll('input')].map((i) => i.value.trim())
+			return {
+				jm: v[0],
+				awal: v[1],
+				akhir: v[2],
+				cells: v.slice(3, 3 + sizes.length),
+				roa: v[v.length - 1],
+			}
+		})
+		.filter((r) => r.jm || r.awal || r.akhir || r.cells.some(Boolean))
+
+	// --- Label manual digabung ke tabel yang sama ---
+	const manualStarts = []
+	document.querySelectorAll('#manualBody tr').forEach((tr) => {
+		const v = [...tr.querySelectorAll('input')].map((i) => i.value.trim())
+		;[0, 5].forEach((o) => {
+			const [jm, awal, akhir, size, no] = v.slice(o, o + 5)
+			if (!(awal || akhir || size || no)) return
+
+			// Baris yang sama persis (JML, No Awal, No Akhir) digabung
+			const freeCol = (r) => pickSizeColumn(cols, rows, r, size, no)
+			let row = rows.find(
+				(r) =>
+					r.jm === jm &&
+					r.awal === awal &&
+					r.akhir === akhir &&
+					freeCol(r) !== -1,
+			)
+			if (!row) {
+				const sameRow = rows.find(
+					(r) => r.jm === jm && r.awal === awal && r.akhir === akhir,
+				)
+				const nameExists = cols.some((c) => c.name === size)
+				if (sameRow && !nameExists) {
+					row = sameRow
+				} else {
+					row = { jm, awal, akhir, cells: [], roa: '' }
+					rows.push(row)
+				}
+			}
+			let ci = freeCol(row)
+			if (ci === -1) {
+				cols.push({ name: size })
+				ci = cols.length - 1
+			}
+			row.cells[ci] = no
+			if (awal === '1') manualStarts.push(size)
+		})
+	})
+	rows.forEach((r) => {
+		while (r.cells.length < cols.length) r.cells.push('')
+	})
+
+	// --- Baris atas: tanggal dan rasio ---
+	const today = new Date().toLocaleDateString('id-ID', {
+		day: 'numeric',
+		month: 'long',
+		year: 'numeric',
+	})
+	const ratio = buildRatioEntries(
+		cols.slice(0, sizes.length),
+		rows,
+		manualStarts,
+	)
+
+	// Rasio: baris ukuran, garis, lalu baris angka rasio (lebar mengikuti jumlah ukuran)
+	const ratioBox = el('div', 'ds-ratiobox')
+	if (ratio.length) {
+		ratioBox.append(el('div', 'ds-ratio-title', 'Rasio'))
+		const rt = el('table', 'ds-ratio')
+		const r1 = el('tr')
+		const r2 = el('tr')
+		ratio.forEach(([name, n]) => {
+			r1.append(el('td', '', name))
+			r2.append(el('td', '', String(n)))
+		})
+		rt.append(r1, r2)
+		ratioBox.append(rt)
+	}
+	const top = el('div', 'ds-top')
+	top.append(el('div', 'ds-date', 'Tanggal: ' + today), ratioBox)
+
+	// --- Identitas (besar) ---
+	const ident = el('div', 'ds-ident')
+	;[
+		['No. ROA', get('roa')],
+		['Babak', get('babak')],
+		['Nomor WO', get('wo')],
+	].forEach(([k, v]) => {
+		const d = el('div')
+		d.append(el('div', 'k', k), el('div', 'v', v || '-'))
+		ident.append(d)
+	})
+
+	// --- Satu tabel ---
+	const hasRoa = rows.some((r) => r.roa)
+	const table = el('table', 'ds-table')
+	const thead = el('thead')
+	const hr = el('tr')
+	;['JML', 'Nomor', ...cols.map((c) => c.name)].forEach((h) =>
+		hr.append(el('th', '', h)),
+	)
+	if (hasRoa) hr.append(el('th', '', 'ROA'))
+	thead.append(hr)
+
+	const tbody = el('tbody')
+	rows.forEach((r, i) => {
+		const tr = el('tr', r.awal === '1' && i > 0 ? 'ds-start' : '')
+		// No Awal dan No Akhir dijadikan satu kolom: "No Awal - No Akhir"
+		const nomor =
+			r.awal && r.akhir ? r.awal + ' - ' + r.akhir : r.awal || r.akhir
+		;[r.jm, nomor, ...r.cells].forEach((c) => tr.append(el('td', '', c)))
+		if (hasRoa) tr.append(el('td', 'ds-roa', r.roa))
+		tbody.append(tr)
+	})
+	table.append(thead, tbody)
+
+	sheet.append(top, ident, table)
+}
+
 function printPage() {
+	buildDataSheet()
+	document.body.classList.add('print-data')
 	window.print()
 }
 
@@ -332,6 +605,7 @@ window.addEventListener('beforeprint', () => {
 window.addEventListener('afterprint', () => {
 	document.body.classList.remove('print-labels')
 	document.body.classList.remove('print-a4')
+	document.body.classList.remove('print-data')
 	document.body.classList.remove('hide-roa-col', 'hide-manual')
 })
 
@@ -538,81 +812,16 @@ function renderAndPrint(pagesData, note = '') {
 
 let pendingPrint = null
 
-// Tabel sederhana: headers = array teks, rows = array of array
-function previewTable(headers, rows, startFlags = []) {
-	const table = el('table', 'preview-table')
-	const thead = el('thead')
-	const hr = el('tr')
-	headers.forEach((h) => hr.append(el('th', '', h)))
-	thead.append(hr)
-	const tbody = el('tbody')
-	rows.forEach((r, i) => {
-		const tr = el('tr', startFlags[i] ? 'preview-start' : '')
-		r.forEach((c) => tr.append(el('td', '', c)))
-		tbody.append(tr)
-	})
-	table.append(thead, tbody)
-	return table
-}
-
 function openPreview(pagesData, total, note, onConfirm) {
 	const body = document.getElementById('previewBody')
 	body.innerHTML = ''
-	const get = (id) => document.getElementById(id).value.trim() || '-'
-
-	// Identitas produksi
-	const ident = el('div', 'preview-ident')
-	;[
-		['No. ROA', get('roa')],
-		['Babak', get('babak')],
-		['Nomor WO', get('wo')],
-	].forEach(([k, v]) => {
-		const d = el('div')
-		d.append(el('span', 'k', k), el('strong', '', v))
-		ident.append(d)
-	})
-	body.append(ident)
 
 	if (note) body.append(el('p', 'preview-note', note))
 
-	// Tabel data (seperti hasil tombol Cetak)
-	const tableRows = [...document.querySelectorAll('#tableBody tr')]
-		.map((tr) => [...tr.querySelectorAll('input')].map((i) => i.value.trim()))
-		.filter((r) => r.some(Boolean))
-	if (tableRows.length) {
-		const hasRoa = tableRows.some((r) => r[r.length - 1])
-		const headers = ['Jumlah Patokan', 'No Awal', 'No Akhir', ...sizes]
-		if (hasRoa) headers.push('ROA')
-		const rows = tableRows.map((r) => (hasRoa ? r : r.slice(0, -1)))
-		const starts = tableRows.map((r) => r[1] === '1')
-		body.append(el('h4', '', 'Tabel Database Cutting'))
-		const wrap = el('div', 'preview-scroll')
-		wrap.append(previewTable(headers, rows, starts))
-		body.append(wrap)
-	}
-
-	// Label manual
-	const manualRows = [...document.querySelectorAll('#manualBody tr')]
-		.map((tr) => [...tr.querySelectorAll('input')].map((i) => i.value.trim()))
-		.filter((r) => r.some(Boolean))
-	if (manualRows.length) {
-		const headers = [
-			'Kiri: Jm',
-			'No Awal',
-			'No Akhir',
-			'Size',
-			'No',
-			'Kanan: Jm',
-			'No Awal',
-			'No Akhir',
-			'Size',
-			'No',
-		]
-		body.append(el('h4', '', 'Label Manual'))
-		const wrap = el('div', 'preview-scroll')
-		wrap.append(previewTable(headers, manualRows))
-		body.append(wrap)
-	}
+	// Tampilan sama persis dengan hasil tombol Cetak
+	const doc = el('div', 'ds-doc ds-preview')
+	buildDataSheet(doc)
+	body.append(doc)
 
 	const order = document.getElementById('printOrder')
 	body.append(
@@ -854,6 +1063,12 @@ document.getElementById('tableBody').addEventListener('input', (e) => {
 		pushHistory()
 	}
 
+	// Range otomatis: ketik Jumlah Patokan -> No Awal/No Akhir ikut berubah
+	if (e.target.classList.contains('jm-cell') && isAutoRange()) {
+		syncRange()
+		refreshStatus()
+	}
+
 	// Nomor otomatis n+1 yang sudah tersedia tetap berjalan seperti biasa.
 	const grid = numberGrid()
 	if (grid.length && e.target === grid[0][0]) syncAuto()
@@ -991,7 +1206,11 @@ function getState() {
 		wo: get('wo'),
 		parts: get('parts'),
 		auto: document.getElementById('autoNo').checked,
+		autoRange: document.getElementById('autoRange').checked,
 		sizes: [...sizes],
+		starts: [...document.querySelectorAll('#tableBody tr')].map(
+			(tr) => tr.dataset.start === '1',
+		),
 		rows: [...document.querySelectorAll('#tableBody tr')].map((tr) =>
 			[...tr.querySelectorAll('input')].map((input) => input.value),
 		),
@@ -1022,18 +1241,20 @@ function restoreState(json) {
 		document.getElementById('wo').value = st.wo
 		document.getElementById('parts').value = st.parts
 		document.getElementById('autoNo').checked = st.auto
+		document.getElementById('autoRange').checked = st.autoRange !== false
 
 		sizes = [...st.sizes]
 		makeHeader()
 
 		const body = document.getElementById('tableBody')
 		body.innerHTML = ''
-		st.rows.forEach((values) => {
+		st.rows.forEach((values, rowIndex) => {
 			const tr = makeRow()
 			const inputs = [...tr.querySelectorAll('input')]
 			values.forEach((v, i) => {
 				if (inputs[i]) inputs[i].value = v
 			})
+			tr.dataset.start = st.starts && st.starts[rowIndex] ? '1' : ''
 			body.append(tr)
 		})
 
