@@ -912,7 +912,7 @@ body:not(.range-auto) .row-no:hover::before {
 }
 .ds-doc .ds-ident .v {
 	font-size: 25px;
-	font-weight: 700;
+	font-weight: 800;
 	line-height: 1.15;
 	word-break: break-word;
 }
