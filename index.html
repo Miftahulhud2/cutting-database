@@ -29,7 +29,14 @@
 							<label for="roa">No. ROA</label
 							><input
 								id="roa"
+								maxlength="35"
 								placeholder="Masukkan nomor ROA" />
+							<small
+								id="roaError"
+								class="input-error"
+								hidden>
+								Maksimal 35 karakter. Teks berlebih akan terpotong saat dicetak.
+							</small>
 						</div>
 						<div>
 							<label for="babak">Babak</label

@@ -964,3 +964,20 @@ body:not(.range-auto) .row-no:hover::before {
 		display: block;
 	}
 }
+
+.input-error {
+    display: block;
+    color: #dc2626;
+    font-size: 12px;
+    margin-top: 5px;
+    font-weight: 600;
+}
+
+.input-error[hidden] {
+    display: none;
+}
+
+input.input-invalid {
+    border: 1px solid #dc2626;
+    background: #fef2f2;
+}

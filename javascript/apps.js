@@ -133,11 +133,37 @@ function makeRow() {
 	sizes.forEach(() => {
 		tr.append(makeTd(inputCell('', 'Masukkan nomor')))
 	})
+	const roaInput = document.getElementById('roa')
+	const roaError = document.getElementById('roaError')
+
+	roaInput.addEventListener('input', () => {
+		const isInvalid = roaInput.value.length >= 35
+
+		roaError.hidden = !isInvalid
+		roaInput.classList.toggle('input-invalid', isInvalid)
+	})
 
 	// ROA khusus baris ini (kosong = pakai No. ROA di atas)
-	const roaInput = inputCell('', 'Sama seperti atas')
-	roaInput.className = 'roa-cell'
-	const roaTd = makeTd(roaInput)
+	const rowRoaInput = inputCell('', 'Sama seperti atas')
+	rowRoaInput.className = 'roa-cell'
+	rowRoaInput.maxLength = 35
+
+	const rowRoaError = document.createElement('small')
+	rowRoaError.className = 'input-error'
+	rowRoaError.textContent =
+		'Maksimal 35 karakter agar teks tidak terpotong saat dicetak.'
+	rowRoaError.hidden = true
+
+	const rowRoaWrapper = document.createElement('div')
+	rowRoaWrapper.append(rowRoaInput, rowRoaError)
+
+	rowRoaInput.addEventListener('input', () => {
+		const isInvalid = rowRoaInput.value.length >= 35
+		rowRoaError.hidden = !isInvalid
+		rowRoaInput.classList.toggle('input-invalid', isInvalid)
+	})
+
+	const roaTd = makeTd(rowRoaWrapper)
 	roaTd.className = 'roa-td'
 	tr.append(roaTd)
 
