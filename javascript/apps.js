@@ -433,7 +433,10 @@ function buildRatioEntries(cols, rows, manualStarts) {
 }
 
 // Dipakai oleh hasil cetak (#dataSheet) dan pratinjau sebelum cetak
-function buildDataSheet(sheet = document.getElementById('dataSheet')) {
+function buildDataSheet(
+	sheet = document.getElementById('dataSheet'),
+	previewBabak = null,
+) {
 	const get = (id) => document.getElementById(id).value.trim()
 	sheet.innerHTML = ''
 
@@ -527,7 +530,7 @@ function buildDataSheet(sheet = document.getElementById('dataSheet')) {
 	const ident = el('div', 'ds-ident')
 	;[
 		['No. ROA', get('roa')],
-		['Babak', get('babak')],
+		['Babak', previewBabak ?? get('babak')],
 		['Nomor WO', get('wo')],
 	].forEach(([k, v]) => {
 		const d = el('div')
@@ -796,7 +799,7 @@ function printA4() {
 }
 
 // Siapkan cetak: tampilkan pratinjau data dulu, cetak setelah dikonfirmasi
-function renderAndPrint(pagesData, note = '') {
+function renderAndPrint(pagesData, note = '', previewBabak = null) {
 	const total = pagesData.reduce(
 		(n, pair) => n + pair.filter(Boolean).length,
 		0,
@@ -805,22 +808,26 @@ function renderAndPrint(pagesData, note = '') {
 		alert('Belum ada nomor di tabel untuk dicetak.')
 		return
 	}
-	openPreview(pagesData, total, note, () => doPrintA4(pagesData))
+	openPreview(pagesData, total, note, () => doPrintA4(pagesData), previewBabak)
 }
 
 // ===== Pratinjau data sebelum cetak =====
 
 let pendingPrint = null
 
-function openPreview(pagesData, total, note, onConfirm) {
+function openPreview(pagesData, total, note, onConfirm, previewBabak = null) {
 	const body = document.getElementById('previewBody')
 	body.innerHTML = ''
 
-	if (note) body.append(el('p', 'preview-note', note))
+	if (note) {
+		const p = el('p', 'help')
+		p.innerHTML = note
+		body.append(p)
+	}
 
 	// Tampilan sama persis dengan hasil tombol Cetak
 	const doc = el('div', 'ds-doc ds-preview')
-	buildDataSheet(doc)
+	buildDataSheet(doc, previewBabak)
 	body.append(doc)
 
 	const order = document.getElementById('printOrder')
@@ -927,26 +934,35 @@ function ctCancel() {
 function ctConfirm() {
 	const left = document.getElementById('ctLeft').value.trim()
 	const right = document.getElementById('ctRight').value.trim()
+
+	// Simpan pilihan C&T terakhir
 	ctLast = { left, right }
+
 	try {
 		localStorage.setItem('ctSuffix', JSON.stringify(ctLast))
 	} catch (e) {}
+
 	document.getElementById('ctDialog').close()
 
-	// Urutan nomor mengikuti pilihan urutan; tiap nomor menjadi satu lembar
+	// Ambil data sesuai urutan cetak
 	const order = document.getElementById('printOrder').value
 	const sets = buildPages(order).flat().filter(Boolean)
+
+	// Data label tetap dipisah menjadi T dan C
 	const pagesData = sets.map((set) => [
 		{ ...set, babak: set.babak + left },
 		{ ...set, babak: set.babak + right },
 	])
+
+	// Babak untuk ditampilkan di preview
+	const babak = document.getElementById('babak').value.trim()
+	const previewBabak = `${babak} ${left}+${right}`
+
+	// Tampilkan preview sebelum cetak
 	renderAndPrint(
 		pagesData,
-		'C&T: label kiri memakai Babak + "' +
-			left +
-			'", label kanan memakai Babak + "' +
-			right +
-			'".',
+		`C&T: kiri <strong style="font-weight: 800;">${left}</strong>, kanan <strong style="font-weight: 800;">${right}</strong>.`,
+		previewBabak,
 	)
 }
 
